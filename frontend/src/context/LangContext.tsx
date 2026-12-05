@@ -1,0 +1,227 @@
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+
+type Language = 'en' | 'hi' | 'mr';
+
+interface LangContextType {
+  language: Language;
+  setLanguage: (l: Language) => void;
+  t: (key: string) => string;
+}
+
+const translations: Record<Language, Record<string, string>> = {
+  en: {
+    'nav.home': 'Home',
+    'nav.dashboard': 'Dashboard',
+    'nav.schemes': 'Schemes',
+    'nav.assistant': 'AI Assistant',
+    'nav.login': 'Login',
+    'nav.register': 'Register',
+    'nav.logout': 'Logout',
+    'nav.demo': 'Try Demo',
+    'hero.title': 'Discover Government Schemes Designed for You',
+    'hero.subtitle': 'AGSIS uses advanced AI to match you with relevant welfare schemes, assess your indicative eligibility, and guide you through the application process.',
+    'hero.cta1': 'Find My Schemes',
+    'hero.cta2': 'Explore How It Works',
+    'hero.demo': 'Try Demo Mode',
+    'dashboard.welcome': 'Welcome back',
+    'dashboard.discover': 'Discover Schemes',
+    'dashboard.profile': 'Complete Profile',
+    'profile.title': 'Create Your Profile',
+    'profile.subtitle': 'Help us find the most relevant schemes for you',
+    'profile.consent': 'I consent to AGSIS collecting and processing my profile information to provide scheme recommendations. I understand this data will not be shared with third parties.',
+    'profile.state': 'State',
+    'profile.district': 'District',
+    'profile.age': 'Age',
+    'profile.gender': 'Gender',
+    'profile.occupation': 'Occupation',
+    'profile.income': 'Annual Family Income (₹)',
+    'profile.education': 'Education Level',
+    'profile.goal': 'What assistance are you looking for?',
+    'profile.bpl': 'Do you have a BPL (Below Poverty Line) card?',
+    'eligibility.title': 'Eligibility Assessment',
+    'eligibility.eligible': 'Eligible (Indicative)',
+    'eligibility.potentially': 'Potentially Eligible',
+    'eligibility.not_eligible': 'Not Eligible',
+    'eligibility.insufficient': 'Insufficient Information',
+    'eligibility.disclaimer': 'This is an indicative assessment only. Final eligibility is determined by the government authority.',
+    'scheme.benefits': 'Benefits',
+    'scheme.eligibility': 'Eligibility',
+    'scheme.documents': 'Required Documents',
+    'scheme.apply': 'View Official Portal',
+    'scheme.verified': 'Verified',
+    'scheme.pending': 'Pending Verification',
+    'doc.upload': 'Upload Document',
+    'doc.disclaimer': 'Documents are for OCR analysis only. AGSIS does not authenticate documents or store them permanently.',
+    'assistant.placeholder': 'Ask me about government schemes...',
+    'assistant.send': 'Send',
+    'common.loading': 'Processing...',
+    'common.error': 'An error occurred',
+    'common.save': 'Save',
+    'common.cancel': 'Cancel',
+    'common.next': 'Next',
+    'common.previous': 'Previous',
+    'common.submit': 'Submit',
+    'common.view_details': 'View Details',
+    'common.disclaimer': 'AI-Assisted Guidance. Not Official Government Advice.',
+    'demo.banner': '⚠ DEMO MODE: Profile data is fictional. For demonstration purposes only.',
+    'agent.profiling': 'Citizen Profiling Agent',
+    'agent.discovery': 'Scheme Discovery Agent',
+    'agent.eligibility': 'Eligibility Assessment Agent',
+    'agent.documents': 'Document Intelligence Agent',
+    'agent.guidance': 'Application Guidance Agent',
+    'agent.verification': 'Verification Agent',
+  },
+  hi: {
+    'nav.home': 'होम',
+    'nav.dashboard': 'डैशबोर्ड',
+    'nav.schemes': 'योजनाएं',
+    'nav.assistant': 'AI सहायक',
+    'nav.login': 'लॉगिन',
+    'nav.register': 'रजिस्टर',
+    'nav.logout': 'लॉगआउट',
+    'nav.demo': 'डेमो देखें',
+    'hero.title': 'आपके लिए बनाई गई सरकारी योजनाएं खोजें',
+    'hero.subtitle': 'AGSIS उन्नत AI का उपयोग करके आपको प्रासंगिक कल्याण योजनाओं से जोड़ता है।',
+    'hero.cta1': 'मेरी योजनाएं खोजें',
+    'hero.cta2': 'यह कैसे काम करता है',
+    'hero.demo': 'डेमो मोड आज़माएं',
+    'dashboard.welcome': 'वापसी पर स्वागत है',
+    'dashboard.discover': 'योजनाएं खोजें',
+    'dashboard.profile': 'प्रोफाइल पूरी करें',
+    'profile.title': 'अपनी प्रोफाइल बनाएं',
+    'profile.subtitle': 'हमें आपके लिए सबसे प्रासंगिक योजनाएं खोजने में मदद करें',
+    'profile.consent': 'मैं AGSIS को योजना सिफारिशें प्रदान करने के लिए मेरी प्रोफाइल जानकारी एकत्र करने और संसाधित करने की सहमति देता/देती हूं।',
+    'profile.state': 'राज्य',
+    'profile.district': 'जिला',
+    'profile.age': 'आयु',
+    'profile.gender': 'लिंग',
+    'profile.occupation': 'व्यवसाय',
+    'profile.income': 'वार्षिक पारिवारिक आय (₹)',
+    'profile.education': 'शिक्षा स्तर',
+    'profile.goal': 'आप किस प्रकार की सहायता की तलाश कर रहे हैं?',
+    'profile.bpl': 'क्या आपके पास BPL (गरीबी रेखा से नीचे) कार्ड है?',
+    'eligibility.title': 'पात्रता मूल्यांकन',
+    'eligibility.eligible': 'पात्र (संकेतात्मक)',
+    'eligibility.potentially': 'संभावित रूप से पात्र',
+    'eligibility.not_eligible': 'पात्र नहीं',
+    'eligibility.insufficient': 'अपर्याप्त जानकारी',
+    'eligibility.disclaimer': 'यह केवल एक संकेतात्मक मूल्यांकन है। अंतिम पात्रता सरकारी प्राधिकरण द्वारा निर्धारित की जाती है।',
+    'scheme.benefits': 'लाभ',
+    'scheme.eligibility': 'पात्रता',
+    'scheme.documents': 'आवश्यक दस्तावेज',
+    'scheme.apply': 'आधिकारिक पोर्टल देखें',
+    'scheme.verified': 'सत्यापित',
+    'scheme.pending': 'सत्यापन लंबित',
+    'doc.upload': 'दस्तावेज़ अपलोड करें',
+    'doc.disclaimer': 'दस्तावेज केवल OCR विश्लेषण के लिए हैं। AGSIS दस्तावेजों को प्रमाणित नहीं करता।',
+    'assistant.placeholder': 'सरकारी योजनाओं के बारे में पूछें...',
+    'assistant.send': 'भेजें',
+    'common.loading': 'प्रसंस्करण हो रहा है...',
+    'common.error': 'एक त्रुटि हुई',
+    'common.save': 'सहेजें',
+    'common.cancel': 'रद्द करें',
+    'common.next': 'अगला',
+    'common.previous': 'पिछला',
+    'common.submit': 'सबमिट करें',
+    'common.view_details': 'विवरण देखें',
+    'common.disclaimer': 'AI-सहायता। आधिकारिक सरकारी सलाह नहीं।',
+    'demo.banner': '⚠ डेमो मोड: प्रोफाइल डेटा काल्पनिक है। केवल प्रदर्शन के लिए।',
+    'agent.profiling': 'नागरिक प्रोफाइलिंग एजेंट',
+    'agent.discovery': 'योजना खोज एजेंट',
+    'agent.eligibility': 'पात्रता मूल्यांकन एजेंट',
+    'agent.documents': 'दस्तावेज़ बुद्धि एजेंट',
+    'agent.guidance': 'आवेदन मार्गदर्शन एजेंट',
+    'agent.verification': 'सत्यापन एजेंट',
+  },
+  mr: {
+    'nav.home': 'होम',
+    'nav.dashboard': 'डॅशबोर्ड',
+    'nav.schemes': 'योजना',
+    'nav.assistant': 'AI सहाय्यक',
+    'nav.login': 'लॉगिन',
+    'nav.register': 'नोंदणी',
+    'nav.logout': 'लॉगआउट',
+    'nav.demo': 'डेमो पहा',
+    'hero.title': 'तुमच्यासाठी बनवलेल्या सरकारी योजना शोधा',
+    'hero.subtitle': 'AGSIS प्रगत AI वापरून तुम्हाला संबंधित कल्याण योजनांशी जोडतो.',
+    'hero.cta1': 'माझ्या योजना शोधा',
+    'hero.cta2': 'हे कसे काम करते',
+    'hero.demo': 'डेमो मोड वापरून पहा',
+    'dashboard.welcome': 'पुन्हा स्वागत आहे',
+    'dashboard.discover': 'योजना शोधा',
+    'dashboard.profile': 'प्रोफाइल पूर्ण करा',
+    'profile.title': 'तुमची प्रोफाइल तयार करा',
+    'profile.subtitle': 'आम्हाला तुमच्यासाठी सर्वात संबंधित योजना शोधण्यात मदत करा',
+    'profile.consent': 'मी AGSIS ला योजना शिफारसी देण्यासाठी माझी प्रोफाइल माहिती गोळा करण्यास आणि प्रक्रिया करण्यास संमती देतो/देते.',
+    'profile.state': 'राज्य',
+    'profile.district': 'जिल्हा',
+    'profile.age': 'वय',
+    'profile.gender': 'लिंग',
+    'profile.occupation': 'व्यवसाय',
+    'profile.income': 'वार्षिक कौटुंबिक उत्पन्न (₹)',
+    'profile.education': 'शिक्षण स्तर',
+    'profile.goal': 'तुम्हाला कोणती मदत हवी आहे?',
+    'profile.bpl': 'तुमच्याकडे BPL कार्ड आहे का?',
+    'eligibility.title': 'पात्रता मूल्यांकन',
+    'eligibility.eligible': 'पात्र (सूचक)',
+    'eligibility.potentially': 'संभाव्यतः पात्र',
+    'eligibility.not_eligible': 'पात्र नाही',
+    'eligibility.insufficient': 'अपुरी माहिती',
+    'eligibility.disclaimer': 'हे केवळ एक सूचक मूल्यांकन आहे. अंतिम पात्रता सरकारी प्राधिकरण ठरवते.',
+    'scheme.benefits': 'फायदे',
+    'scheme.eligibility': 'पात्रता',
+    'scheme.documents': 'आवश्यक कागदपत्रे',
+    'scheme.apply': 'अधिकृत पोर्टल पहा',
+    'scheme.verified': 'सत्यापित',
+    'scheme.pending': 'सत्यापन प्रतीक्षेत',
+    'doc.upload': 'दस्तऐवज अपलोड करा',
+    'doc.disclaimer': 'कागदपत्रे केवळ OCR विश्लेषणासाठी आहेत. AGSIS कागदपत्रे प्रमाणित करत नाही.',
+    'assistant.placeholder': 'सरकारी योजनांबद्दल विचारा...',
+    'assistant.send': 'पाठवा',
+    'common.loading': 'प्रक्रिया होत आहे...',
+    'common.error': 'एक त्रुटी झाली',
+    'common.save': 'जतन करा',
+    'common.cancel': 'रद्द करा',
+    'common.next': 'पुढे',
+    'common.previous': 'मागे',
+    'common.submit': 'सबमिट करा',
+    'common.view_details': 'तपशील पहा',
+    'common.disclaimer': 'AI-सहाय्यित मार्गदर्शन. अधिकृत सरकारी सल्ला नाही.',
+    'demo.banner': '⚠ डेमो मोड: प्रोफाइल डेटा काल्पनिक आहे. केवळ प्रात्यक्षिकासाठी.',
+    'agent.profiling': 'नागरिक प्रोफाइलिंग एजंट',
+    'agent.discovery': 'योजना शोध एजंट',
+    'agent.eligibility': 'पात्रता मूल्यांकन एजंट',
+    'agent.documents': 'दस्तऐवज बुद्धिमत्ता एजंट',
+    'agent.guidance': 'अर्ज मार्गदर्शन एजंट',
+    'agent.verification': 'सत्यापन एजंट',
+  },
+};
+
+const LangContext = createContext<LangContextType | null>(null);
+
+export function LangProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguage] = useState<Language>(
+    (localStorage.getItem('agsis_lang') as Language) || 'en'
+  );
+
+  const handleSetLanguage = (l: Language) => {
+    setLanguage(l);
+    localStorage.setItem('agsis_lang', l);
+  };
+
+  const t = (key: string): string => {
+    return translations[language]?.[key] || translations['en']?.[key] || key;
+  };
+
+  return (
+    <LangContext.Provider value={{ language, setLanguage: handleSetLanguage, t }}>
+      {children}
+    </LangContext.Provider>
+  );
+}
+
+export function useLang() {
+  const ctx = useContext(LangContext);
+  if (!ctx) throw new Error('useLang must be used within LangProvider');
+  return ctx;
+}
