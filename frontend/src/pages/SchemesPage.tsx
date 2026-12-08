@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Filter, ChevronRight, ExternalLink, Shield, AlertCircle } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { useLang } from '../context/LangContext';
 import { schemesAPI } from '../services/api';
 
 const CATEGORIES = [
@@ -24,6 +25,7 @@ const JURISDICTIONS = [
 ];
 
 export default function SchemesPage() {
+  const { t } = useLang();
   const [searchParams, setSearchParams] = useSearchParams();
   const [schemes, setSchemes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,8 +69,8 @@ export default function SchemesPage() {
       <Navbar />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-navy-900 mb-2">Government Schemes</h1>
-          <p className="text-gray-500">Browse verified central and state government welfare schemes</p>
+          <h1 className="text-3xl font-bold text-navy-900 mb-2">{t('schemes.title')}</h1>
+          <p className="text-gray-500">{t('schemes.subtitle')}</p>
           <div className="mt-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
             Scheme information is sourced from official government portals. Always verify at the official website before applying.
@@ -84,11 +86,11 @@ export default function SchemesPage() {
                 type="text"
                 value={q}
                 onChange={e => setQ(e.target.value)}
-                placeholder="Search schemes by name, keyword or benefit..."
+                placeholder={t('schemes.search_placeholder')}
                 className="input pl-11"
               />
             </div>
-            <button type="submit" className="btn-primary">Search</button>
+            <button type="submit" className="btn-primary">{t('schemes.search_btn')}</button>
           </form>
           <div className="flex flex-wrap gap-3">
             <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input w-auto text-sm">

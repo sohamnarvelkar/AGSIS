@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import WorkflowStepper from '../components/WorkflowStepper';
+import { useLang } from '../context/LangContext';
 import { schemesAPI, documentsAPI } from '../services/api';
 
 const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
@@ -15,6 +16,7 @@ const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
 };
 
 export default function DocumentsPage() {
+  const { t } = useLang();
   const [schemes, setSchemes] = useState<any[]>([]);
   const [selectedSchemeId, setSelectedSchemeId] = useState('');
   const [checklist, setChecklist] = useState<any>(null);
@@ -123,10 +125,10 @@ export default function DocumentsPage() {
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-navy-900 flex items-center gap-3">
             <FileText className="w-8 h-8 text-teal-600" />
-            Document Readiness &amp; OCR Review
+            {t('doc.title')}
           </h1>
           <p className="text-gray-500 text-sm mt-1">
-            Check scheme-specific document requirements, upload PDF/JPG/PNG files for OCR extraction, and confirm recognized fields.
+            {t('doc.subtitle')}
           </p>
         </div>
 
@@ -142,7 +144,7 @@ export default function DocumentsPage() {
 
         {/* Scheme Selector */}
         <div className="card mb-6">
-          <label className="label">Select Scheme Checklist</label>
+          <label className="label">{t('doc.select_scheme')}</label>
           <select
             value={selectedSchemeId}
             onChange={e => { setSelectedSchemeId(e.target.value); setActiveDoc(null); }}
@@ -194,7 +196,7 @@ export default function DocumentsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-navy-50 hover:bg-navy-100 text-navy-700 rounded-lg text-xs font-semibold cursor-pointer">
                       {isUploading ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                      {isUploading ? 'Running OCR...' : 'Upload PDF / Image'}
+                      {isUploading ? 'Running OCR...' : t('doc.upload')}
                       <input
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png"

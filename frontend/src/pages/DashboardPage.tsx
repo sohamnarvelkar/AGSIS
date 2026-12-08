@@ -40,55 +40,55 @@ export default function DashboardPage() {
   const workflowSteps = [
     {
       step: 1,
-      title: 'Citizen Profile',
+      title: t('dashboard.step1_title'),
       desc: hasProfile
-        ? `Profile ${profileCompletion.toFixed(0)}% complete. Update your details anytime.`
-        : 'Enter state, district, age, occupation & income with consent.',
+        ? `${profileCompletion.toFixed(0)}% — ${t('dashboard.step1_desc')}`
+        : t('dashboard.step1_desc'),
       to: '/profile',
-      cta: hasProfile ? 'Edit Profile' : 'Start Here',
+      cta: t('dashboard.step1_cta'),
       icon: User,
       highlight: !hasProfile,
-      badge: hasProfile ? `${profileCompletion.toFixed(0)}% Ready` : 'Required First',
+      badge: hasProfile ? `${profileCompletion.toFixed(0)}%` : '1',
     },
     {
       step: 2,
-      title: '6-Agent AI Assessment',
-      desc: 'Run LangGraph discovery, deterministic eligibility & verification.',
+      title: t('dashboard.step2_title'),
+      desc: t('dashboard.step2_desc'),
       to: '/workflow',
-      cta: 'Run AI Workflow',
+      cta: t('dashboard.step2_cta'),
       icon: Brain,
       highlight: hasProfile,
-      badge: 'Core Engine',
+      badge: 'AI',
     },
     {
       step: 3,
-      title: 'Browse Schemes',
-      desc: 'Search & filter verified Maharashtra and Central schemes.',
+      title: t('dashboard.step3_title'),
+      desc: t('dashboard.step3_desc'),
       to: '/schemes',
-      cta: 'Explore Schemes',
+      cta: t('dashboard.step3_cta'),
       icon: Search,
       highlight: false,
-      badge: '11+ Verified',
+      badge: '11+',
     },
     {
       step: 4,
-      title: 'Documents & OCR',
-      desc: 'Check required documents, upload PDFs/images & confirm OCR fields.',
+      title: t('dashboard.step4_title'),
+      desc: t('dashboard.step4_desc'),
       to: '/documents',
-      cta: 'Check Readiness',
+      cta: t('dashboard.step4_cta'),
       icon: FileText,
       highlight: false,
-      badge: 'OCR Assisted',
+      badge: 'OCR',
     },
     {
       step: 5,
-      title: 'AI Assistant',
-      desc: 'Ask follow-up questions in English, हिंदी, or मराठी.',
+      title: t('dashboard.step5_title'),
+      desc: t('dashboard.step5_desc'),
       to: '/assistant',
-      cta: 'Open Chat',
+      cta: t('dashboard.step5_cta'),
       icon: MessageSquare,
       highlight: false,
-      badge: 'EN / HI / MR',
+      badge: 'EN/HI/MR',
     },
   ];
 
@@ -103,14 +103,14 @@ export default function DashboardPage() {
               {t('dashboard.welcome')}, {user?.full_name || user?.email?.split('@')[0]}!
             </h1>
             <p className="text-gray-500 text-sm mt-1">
-              Follow the 5-step guided workflow below to discover Maharashtra &amp; Central schemes and prepare your application.
+              {t('dashboard.subtitle')}
             </p>
           </div>
           <Link
             to={hasProfile ? '/workflow' : '/profile'}
             className="btn-primary text-sm py-2.5"
           >
-            {hasProfile ? 'Continue to Step 2: AI Assessment' : 'Start Step 1: Create Profile'}
+            {hasProfile ? t('dashboard.step2_cta') : t('dashboard.step1_cta')}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -143,7 +143,7 @@ export default function DashboardPage() {
 
         {/* 5-Step Guided Workflow Grid */}
         <div className="mb-8">
-          <h2 className="text-lg font-bold text-navy-900 mb-4">Your Guided Workflow</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-4">{t('dashboard.guided_title')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {workflowSteps.map((item) => {
               const Icon = item.icon;

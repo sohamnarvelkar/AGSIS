@@ -24,12 +24,12 @@ export default function Navbar() {
   const navLinks = isAuthenticated
     ? [
         { to: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-        { to: '/profile', label: '1. Profile', icon: User },
-        { to: '/workflow', label: '2. AI Assess', icon: Brain },
-        { to: '/schemes', label: '3. Schemes', icon: Search },
-        { to: '/documents', label: '4. Docs & OCR', icon: FileText },
-        { to: '/assistant', label: '5. Assistant', icon: MessageSquare },
-        { to: '/admin', label: 'Admin', icon: Database },
+        { to: '/profile', label: t('nav.step1'), icon: User },
+        { to: '/workflow', label: t('nav.step2'), icon: Brain },
+        { to: '/schemes', label: t('nav.step3'), icon: Search },
+        { to: '/documents', label: t('nav.step4'), icon: FileText },
+        { to: '/assistant', label: t('nav.step5'), icon: MessageSquare },
+        { to: '/admin', label: t('nav.admin'), icon: Database },
       ]
     : [
         { to: '/', label: t('nav.home'), icon: Home },

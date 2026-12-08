@@ -10,6 +10,7 @@ from langsmith import traceable
 
 from app.graph.state import AGSISWorkflowState, VerificationResult
 from app.core.llm import invoke_structured_llm
+from app.core.i18n import msg
 
 logger = logging.getLogger("agsis.agents.verification")
 
@@ -262,13 +263,14 @@ def run_verification_agent(state: AGSISWorkflowState) -> AGSISWorkflowState:
             if r["overall_status"] == "POTENTIALLY_ELIGIBLE"
         ])
 
-        final_response = (
-            f"AGSIS has completed analysis for your profile. "
-            f"Found {len(state.get('candidate_schemes', []))} relevant schemes. "
-            f"{eligible_count} appear eligible based on provided information, "
-            f"{potential_count} require additional details. "
-            f"Verification status: {verification_result['verification_status']}. "
-            f"{'This response has been approved for display.' if verification_result['final_response_approved'] else 'Some information could not be fully verified.'}"
+        lang = state.get("language", "en")
+        final_response = msg(
+            lang,
+            "final_summary",
+            total=len(state.get("candidate_schemes", [])),
+            eligible=eligible_count,
+            potential=potential_count,
+            vstatus=verification_result["verification_status"],
         )
 
         # LLM quality-control audit of final response
@@ -277,7 +279,8 @@ def run_verification_agent(state: AGSISWorkflowState) -> AGSISWorkflowState:
             system_prompt=(
                 "You are the Verification Agent (Quality Control) for AGSIS. "
                 "Audit the final summary to ensure it does NOT promise guaranteed approval, "
-                "does NOT fabricate deadlines or benefit amounts, and accurately reflects the verification status."
+                "does NOT fabricate deadlines or benefit amounts, and accurately reflects the verification status. "
+                f"Respond in language '{lang}'."
             ),
             user_prompt=(
                 f"Final summary: {final_response}\n"

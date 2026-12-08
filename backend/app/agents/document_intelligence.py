@@ -11,6 +11,7 @@ from langsmith import traceable
 from app.graph.state import AGSISWorkflowState, DocumentRequirement
 from app.services.scheme_seed import SEED_SCHEMES
 from app.core.llm import invoke_structured_llm
+from app.core.i18n import msg
 
 logger = logging.getLogger("agsis.agents.document")
 
@@ -108,7 +109,7 @@ def run_document_intelligence_agent(state: AGSISWorkflowState) -> AGSISWorkflowS
                 document_requirements.append(doc_req)
 
         # LLM enrichment: concise document preparation tips
-        extra_warnings = [DOCUMENT_DISCLAIMER]
+        extra_warnings = [msg(state.get("language", "en"), "disclaimer_document")]
         if document_requirements:
             llm_out = invoke_structured_llm(
                 schema=DocumentGuidanceLLMOutput,

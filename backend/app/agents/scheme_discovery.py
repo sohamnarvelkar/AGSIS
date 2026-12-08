@@ -97,47 +97,132 @@ def _build_discovery_query(profile: dict) -> str:
     return " | ".join(parts)
 
 
+def _is_profile_compatible(scheme: dict, profile: dict) -> bool:
+    """
+    Filter out schemes that are strictly incompatible with known citizen profile attributes.
+    If a profile attribute is missing/unknown, do NOT exclude the scheme (leave it for EligibilityAgent to mark UNKNOWN).
+    """
+    rules = scheme.get("eligibility_rules", {})
+
+    # 1. State compatibility
+    profile_state = (profile.get("state") or "").lower().replace(" ", "_")
+    req_state = (rules.get("state") or scheme.get("applicable_state") or "").lower().replace(" ", "_")
+    if profile_state and req_state and req_state not in ("all", "central", "") and req_state != profile_state:
+        return False
+
+    # 2. Occupation compatibility
+    profile_occ = (profile.get("occupation") or "").lower()
+    req_occs = [o.lower() for o in (rules.get("occupations") or [])]
+    if profile_occ and req_occs and profile_occ not in req_occs:
+        return False
+
+    # 3. Gender compatibility
+    profile_gender = (profile.get("gender") or "").lower()
+    req_gender = (rules.get("gender") or "").lower()
+    if profile_gender and req_gender and profile_gender != req_gender:
+        return False
+
+    # 4. Caste category compatibility
+    profile_caste = (profile.get("caste_category") or "").upper()
+    req_castes = [c.upper() for c in (rules.get("caste_categories") or [])]
+    if profile_caste and req_castes and profile_caste not in req_castes:
+        return False
+
+    # 5. Age bounds compatibility (exclude clearly out-of-range schemes from recommendations)
+    age = profile.get("age")
+    if age is not None:
+        min_age = rules.get("min_age")
+        max_age = rules.get("max_age")
+        if min_age is not None and age < min_age:
+            return False
+        if max_age is not None and age > max_age:
+            return False
+
+    # 6. BPL compatibility
+    is_bpl = profile.get("is_bpl")
+    if is_bpl is False and rules.get("requires_bpl"):
+        return False
+
+    return True
+
+
+def _filter_and_rank_candidates(candidates: List[CandidateScheme], profile: dict) -> List[CandidateScheme]:
+    """Filter ChromaDB candidates by strict profile compatibility and supplement with exact profile matches."""
+    from app.services.scheme_seed import SCHEME_LOOKUP
+
+    compatible_map = {}
+    for c in candidates:
+        scheme = SCHEME_LOOKUP.get(c["scheme_id"])
+        if scheme and not _is_profile_compatible(scheme, profile):
+            continue
+        compatible_map[c["scheme_id"]] = c
+
+    # Ensure any strong profile-matched schemes from seed are included even if semantic distance ranked them lower
+    for fc in _fallback_scheme_discovery(profile):
+        if fc["scheme_id"] not in compatible_map:
+            compatible_map[fc["scheme_id"]] = fc
+        else:
+            # Blend semantic score with deterministic profile score
+            existing = compatible_map[fc["scheme_id"]]
+            existing["relevance_score"] = round(min(1.0, (existing["relevance_score"] + fc["relevance_score"]) / 2 + 0.1), 3)
+
+    ranked = list(compatible_map.values())
+    ranked.sort(key=lambda x: x["relevance_score"], reverse=True)
+    return ranked[:8]
+
+
 def _fallback_scheme_discovery(profile: dict) -> List[CandidateScheme]:
     """
-    Fallback when ChromaDB/LLM is unavailable.
-    Returns schemes from the built-in seed database based on profile rules.
+    Deterministic profile-based discovery across the verified scheme dataset.
     """
     from app.services.scheme_seed import SEED_SCHEMES
 
     occupation = profile.get("occupation", "")
     state = profile.get("state", "")
     income = profile.get("annual_income")
-    age = profile.get("age")
     edu = profile.get("education_level", "")
     gender = profile.get("gender", "")
     is_bpl = profile.get("is_bpl", False)
+    caste = (profile.get("caste_category") or "").upper()
 
     results = []
     for scheme in SEED_SCHEMES:
+        if not _is_profile_compatible(scheme, profile):
+            continue
+
         score = 0.0
         evidence = []
 
-        # Category match
+        # Occupation / target match
         targets = scheme.get("target_beneficiaries", [])
-        if occupation and any(occupation in t.lower() for t in targets):
+        rules = scheme.get("eligibility_rules", {})
+        if occupation and (occupation in (rules.get("occupations") or []) or any(occupation in t.lower() for t in targets)):
             score += 0.4
-            evidence.append(f"Matches target beneficiary: {occupation}")
+            evidence.append(f"Matches occupation: {occupation}")
 
         # State match
         s_state = scheme.get("applicable_state", "")
-        if s_state in ("", "all", "central") or (state and state in s_state.lower()):
-            score += 0.2
-            evidence.append("Applicable to your state")
+        if state and s_state and state in s_state.lower():
+            score += 0.25
+            evidence.append(f"State-specific scheme for {state.replace('_', ' ').title()}")
+        elif s_state in ("", "all", "central"):
+            score += 0.15
+            evidence.append("Applicable across India / Maharashtra")
 
         # Income match
-        rules = scheme.get("eligibility_rules", {})
         max_income = rules.get("max_annual_income")
         if max_income and income is not None:
             if income <= max_income:
                 score += 0.2
                 evidence.append(f"Income within limit (≤ ₹{max_income:,.0f})")
         elif max_income is None:
-            score += 0.1  # no income restriction
+            score += 0.05
+
+        # Caste match
+        req_castes = [c.upper() for c in (rules.get("caste_categories") or [])]
+        if caste and req_castes and caste in req_castes:
+            score += 0.2
+            evidence.append(f"Matches category: {caste}")
 
         # Education match
         min_edu = rules.get("min_education")
@@ -148,25 +233,24 @@ def _fallback_scheme_discovery(profile: dict) -> List[CandidateScheme]:
         if min_edu and edu:
             if edu_order.index(edu) >= edu_order.index(min_edu) if edu in edu_order and min_edu in edu_order else True:
                 score += 0.1
-                evidence.append(f"Education requirement met")
+                evidence.append("Education requirement met")
 
-        # BPL / category
+        # BPL
         if is_bpl and rules.get("requires_bpl"):
             score += 0.2
             evidence.append("BPL status matches requirement")
 
         # Gender
         required_gender = rules.get("gender")
-        if required_gender and gender:
-            if required_gender.lower() == gender.lower():
-                score += 0.15
-                evidence.append(f"Gender requirement matches ({required_gender})")
+        if required_gender and gender and required_gender.lower() == gender.lower():
+            score += 0.15
+            evidence.append(f"Gender requirement matches ({required_gender})")
 
         if score > 0.1:
             results.append({
                 "scheme_id": scheme["id"],
                 "scheme_name": scheme["scheme_name"],
-                "relevance_score": min(score, 1.0),
+                "relevance_score": min(round(score, 3), 1.0),
                 "category": scheme.get("category", "other"),
                 "retrieved_evidence": evidence,
                 "source_references": [scheme.get("official_source_url", "")],
@@ -266,14 +350,10 @@ def run_scheme_discovery_agent(state: AGSISWorkflowState) -> AGSISWorkflowState:
         profile = state.get("citizen_profile", {})
         query = _build_discovery_query(profile)
 
-        # Try ChromaDB first, fallback to seed data
+        # Try ChromaDB first, then strictly filter & rank by citizen profile
         candidates = _chroma_discovery(profile)
-
-        if not candidates:
-            candidates = _fallback_scheme_discovery(profile)
-            logger.info(f"[SchemeDiscoveryAgent] Using fallback discovery. Found {len(candidates)} schemes.")
-        else:
-            logger.info(f"[SchemeDiscoveryAgent] ChromaDB found {len(candidates)} schemes.")
+        candidates = _filter_and_rank_candidates(candidates, profile)
+        logger.info(f"[SchemeDiscoveryAgent] Profile-filtered discovery found {len(candidates)} compatible schemes.")
 
         # LLM enrichment: attach concise relevance reasons strictly for retrieved schemes
         if candidates:

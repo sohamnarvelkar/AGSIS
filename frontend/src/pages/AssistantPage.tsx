@@ -17,16 +17,28 @@ interface Message {
 
 export default function AssistantPage() {
   const { t, language } = useLang();
+  const getWelcomeMsg = (lang: string) =>
+    lang === 'hi'
+      ? 'नमस्ते! मैं AGSIS AI सहायक हूँ। मैं आपको भारत सरकार और महाराष्ट्र राज्य सरकार की कल्याणकारी योजनाओं, उनकी पात्रता, आवश्यक दस्तावेजों और आवेदन प्रक्रियाओं के बारे में मार्गदर्शन प्रदान कर सकता हूँ। आप किस प्रकार की योजना की तलाश कर रहे हैं?'
+      : lang === 'mr'
+      ? 'नमस्कार! मी AGSIS AI सहाय्यक आहे. मी तुम्हाला भारत सरकार व महाराष्ट्र राज्य शासनाच्या योजना, पात्रता, आवश्यक कागदपत्रे आणि अर्ज प्रक्रियेबद्दल मार्गदर्शन करू शकतो. आपण कोणत्या प्रकारची योजना शोधत आहात?'
+      : 'Hello! I am your AGSIS AI Assistant. I can help you discover government schemes, assess indicative eligibility, prepare required documents, and guide you through the application procedure. What kind of scheme or assistance are you looking for today?';
+
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: language === 'hi' 
-        ? 'नमस्ते! मैं AGSIS AI सहायक हूँ। मैं आपको भारत सरकार और राज्य सरकार की कल्याणकारी योजनाओं, उनकी पात्रता, आवश्यक दस्तावेजों और आवेदन प्रक्रियाओं के बारे में मार्गदर्शन प्रदान कर सकता हूँ। आप किस प्रकार की योजना की तलाश कर रहे हैं?'
-        : language === 'mr'
-        ? 'नमस्कार! मी AGSIS AI सहाय्यक आहे. मी तुम्हाला सरकारी योजना, पात्रता, आवश्यक कागदपत्रे आणि अर्ज प्रक्रियेबद्दल मार्गदर्शन करू शकतो. आपण कोणत्या प्रकारची योजना शोधत आहात?'
-        : 'Hello! I am your AGSIS AI Assistant. I can help you discover government schemes, assess indicative eligibility, prepare required documents, and guide you through the application procedure. What kind of scheme or assistance are you looking for today?',
+      content: getWelcomeMsg(language),
     }
   ]);
+
+  useEffect(() => {
+    setMessages(prev => {
+      if (prev.length === 1 && prev[0].role === 'assistant') {
+        return [{ role: 'assistant', content: getWelcomeMsg(language) }];
+      }
+      return prev;
+    });
+  }, [language]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string>('');
@@ -76,7 +88,7 @@ export default function AssistantPage() {
     setMessages([
       {
         role: 'assistant',
-        content: 'Conversation reset. How can I help you discover government schemes today?'
+        content: getWelcomeMsg(language)
       }
     ]);
   };
@@ -95,17 +107,17 @@ export default function AssistantPage() {
             </div>
             <div>
               <h1 className="font-bold text-navy-900 text-base sm:text-lg flex items-center gap-2">
-                AGSIS Multilingual Assistant
+                {t('assistant.title')}
                 <span className="badge-teal text-xs">Active</span>
               </h1>
-              <p className="text-xs text-gray-500">Supports English, हिंदी (Hindi), and मराठी (Marathi)</p>
+              <p className="text-xs text-gray-500">{t('assistant.subtitle')}</p>
             </div>
           </div>
           <button
             onClick={handleReset}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-navy-900 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset Chat
+            <RotateCcw className="w-3.5 h-3.5" /> {t('assistant.reset')}
           </button>
         </div>
 
@@ -175,12 +187,27 @@ export default function AssistantPage() {
 
         {/* Quick Suggestion Pills */}
         <div className="flex flex-wrap gap-2 mb-3">
-          {[
-            'Scholarships for undergraduate students in Maharashtra (MahaDBT)',
-            'Farmer financial assistance schemes like Namo Shetkari & PM-KISAN',
-            'Mukhyamantri Majhi Ladki Bahin Yojana eligibility and benefits',
-            'Health cover under Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY)',
-          ].map(suggestion => (
+          {(language === 'hi'
+            ? [
+                'महाराष्ट्र में स्नातक छात्रों के लिए छात्रवृत्ति (MahaDBT)',
+                'नमो शेतकरी और पीएम-किसान जैसी किसान सहायता योजनाएं',
+                'मुख्यमंत्री माझी लाडकी बहीण योजना की पात्रता और लाभ',
+                'महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY) स्वास्थ्य कवर',
+              ]
+            : language === 'mr'
+            ? [
+                'महाराष्ट्रातील पदवीधर विद्यार्थ्यांसाठी शिष्यवृत्ती (MahaDBT)',
+                'नमो शेतकरी आणि पीएम-किसान सारख्या शेतकरी सहाय्य योजना',
+                'मुख्यमंत्री माझी लाडकी बहीण योजना पात्रता आणि लाभ',
+                'महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY) आरोग्य संरक्षण',
+              ]
+            : [
+                'Scholarships for undergraduate students in Maharashtra (MahaDBT)',
+                'Farmer financial assistance schemes like Namo Shetkari & PM-KISAN',
+                'Mukhyamantri Majhi Ladki Bahin Yojana eligibility and benefits',
+                'Health cover under Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY)',
+              ]
+          ).map(suggestion => (
             <button
               key={suggestion}
               onClick={() => setInput(suggestion)}

@@ -43,7 +43,7 @@ export const schemesAPI = {
 
 export const workflowAPI = {
   run: (data: any) => api.post('/workflow/run', data),
-  demo: () => api.post('/workflow/demo'),
+  demo: (language = 'en') => api.post('/workflow/demo', null, { params: { language } }),
   session: (id: string) => api.get(`/workflow/session/${id}`),
 };
 

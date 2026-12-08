@@ -4,11 +4,14 @@ import uuid
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.database.session import get_db
+from app.models.models import CitizenProfile
 from app.schemas.schemas import ChatRequest, ChatResponse
 from app.core.security import get_current_user_id
 from app.core.config import settings
+from app.core.i18n import msg, norm_lang
 
 router = APIRouter(prefix="/assistant", tags=["AI Assistant"])
 logger = logging.getLogger("agsis.api.assistant")
@@ -89,7 +92,16 @@ Context: {context or 'No citizen profile context available.'}
         messages.append(HumanMessage(content=message))
 
         response = await llm.ainvoke(messages)
-        return response.content
+        content = response.content
+        if isinstance(content, list):
+            parts = []
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    parts.append(str(block.get("text", "")))
+                elif isinstance(block, str):
+                    parts.append(block)
+            return "\n".join(p for p in parts if p).strip() or _fallback_response(message, language)
+        return str(content)
 
     except Exception as e:
         logger.error(f"[ChatAPI] LLM error: {e}")
@@ -97,68 +109,120 @@ Context: {context or 'No citizen profile context available.'}
 
 
 def _fallback_response(message: str, language: str) -> str:
-    """Deterministic fallback when LLM is unavailable."""
+    """Deterministic multilingual fallback when LLM is unavailable."""
     msg_lower = message.lower()
+    lang = norm_lang(language)
 
-    responses_en = {
-        "scholarship": (
-            "Several scholarship schemes are available for Indian students. "
-            "Key ones include:\n"
-            "• National Scholarship Portal (scholarships.gov.in) — post-matric and pre-matric scholarships for SC/ST students\n"
-            "• Central Sector Scheme — for students in top 20 percentile of Class 12\n"
-            "• MP Vikramaditya Scheme — for MP students with 60%+ in Class 12\n\n"
-            "Please complete your profile to get personalized recommendations. "
-            "Always verify eligibility at the official portal."
-        ),
-        "farmer": (
-            "Key schemes for farmers include:\n"
-            "• PM-KISAN — ₹6,000/year income support for small farmers\n"
-            "• PM Fasal Bima Yojana — crop insurance\n"
-            "• Soil Health Card scheme\n\n"
-            "Complete your profile for personalized scheme recommendations."
-        ),
-        "health": (
-            "Key health schemes include:\n"
-            "• Ayushman Bharat (PMJAY) — ₹5 lakh/year health coverage for eligible families\n"
-            "• Pradhan Mantri Suraksha Bima Yojana — ₹2 lakh accident insurance at ₹20/year\n\n"
-            "Check eligibility at pmjay.gov.in"
-        ),
-        "document": (
-            "Common documents required for most schemes:\n"
-            "• Aadhaar Card\n"
-            "• Income Certificate (from competent authority)\n"
-            "• Domicile/Residence Proof\n"
-            "• Bank Account Details\n"
-            "• Caste Certificate (if applicable)\n\n"
-            "Exact requirements vary by scheme. Use the Document Checklist feature for scheme-specific lists."
-        ),
+    responses = {
+        "en": {
+            "scholarship": (
+                "Key Maharashtra & Central scholarships for students:\n"
+                "• Rajarshi Chhatrapati Shahu Maharaj EBC Scholarship (mahadbt.maharashtra.gov.in) — 50% tuition & exam fee waiver (family income ≤ ₹8,00,000)\n"
+                "• Dr. Panjabrao Deshmukh Hostel Allowance — ₹20,000–₹30,000/year for eligible students\n"
+                "• Post Matric Scholarship (SC/ST/OBC/VJNT/SBC) via MahaDBT\n\n"
+                "Always verify final eligibility on the official MahaDBT portal."
+            ),
+            "farmer": (
+                "Key schemes for Maharashtra farmers:\n"
+                "• Namo Shetkari Mahasanman Nidhi Yojana — ₹6,000/year state support\n"
+                "• PM-KISAN — ₹6,000/year central income support\n\n"
+                "Complete your profile and run AI Assessment for detailed eligibility."
+            ),
+            "health": (
+                "Key health schemes in Maharashtra:\n"
+                "• Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY) — cashless cover up to ₹5,00,000/year for ration-card holder families (jeevandayee.gov.in)\n"
+                "• Ayushman Bharat (PMJAY) — ₹5,00,000/year health coverage"
+            ),
+            "document": (
+                "Common documents required for Maharashtra schemes:\n"
+                "• Maharashtra Domicile Certificate\n"
+                "• Income Certificate (from Tehsildar)\n"
+                "• Aadhaar Card linked to Bank Account\n"
+                "• Caste / Non-Creamy Layer Certificate (if applicable)\n\n"
+                "Use Step 4 (Documents & OCR) for scheme-specific checklists."
+            ),
+            "default": (
+                "I can help you discover Maharashtra and Central welfare schemes, check eligibility, "
+                "review document checklists, and prepare your application roadmap in English, Hindi, or Marathi. "
+                "What would you like to know?"
+            ),
+        },
+        "hi": {
+            "scholarship": (
+                "महाराष्ट्र और केंद्र सरकार की प्रमुख छात्रवृत्ति योजनाएं:\n"
+                "• राजर्षी छत्रपती शाहू महाराज शिक्षण शुल्क शिष्यवृत्ती (EBC) — वार्षिक आय ₹8,00,000 तक होने पर 50% ट्यूशन व परीक्षा शुल्क माफी (mahadbt.maharashtra.gov.in)\n"
+                "• डॉ. पंजाबराव देशमुख वसतिगृह निर्वाह भत्ता — ₹20,000–₹30,000 प्रति वर्ष\n"
+                "• पोस्ट-मैट्रिक छात्रवृत्ति (SC/ST/OBC/VJNT/SBC) — MahaDBT पोर्टल पर\n\n"
+                "कृपया हमेशा आधिकारिक MahaDBT पोर्टल पर पात्रता की पुष्टि करें।"
+            ),
+            "farmer": (
+                "महाराष्ट्र के किसानों के लिए प्रमुख योजनाएं:\n"
+                "• नमो शेतकरी महासन्मान निधी योजना — ₹6,000 प्रति वर्ष राज्य सहायता\n"
+                "• PM-KISAN — ₹6,000 प्रति वर्ष केंद्रीय सहायता\n\n"
+                "सटीक पात्रता जानने के लिए अपनी प्रोफाइल पूरी करें और AI मूल्यांकन चलाएं।"
+            ),
+            "health": (
+                "महाराष्ट्र की प्रमुख स्वास्थ्य योजनाएं:\n"
+                "• महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY) — राशन कार्ड धारक परिवारों के लिए ₹5,00,000/वर्ष तक कैशलेस उपचार (jeevandayee.gov.in)\n"
+                "• आयुष्मान भारत (PMJAY) — ₹5,00,000/वर्ष स्वास्थ्य सुरक्षा"
+            ),
+            "document": (
+                "महाराष्ट्र योजनाओं के लिए सामान्य आवश्यक दस्तावेज:\n"
+                "• महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)\n"
+                "• तहसीलदार द्वारा जारी आय प्रमाणपत्र\n"
+                "• बैंक खाते से लिंक आधार कार्ड\n"
+                "• जाति / नॉन-क्रीमी लेयर प्रमाणपत्र (यदि लागू हो)\n\n"
+                "योजना-वार सूची के लिए 'दस्तावेज़ और OCR' अनुभाग देखें।"
+            ),
+            "default": (
+                "मैं आपको महाराष्ट्र और केंद्र सरकार की योजनाओं की खोज, पात्रता जांच, आवश्यक दस्तावेजों "
+                "और आवेदन प्रक्रिया में हिंदी में मदद कर सकता हूं। आप किस योजना के बारे में जानना चाहते हैं?"
+            ),
+        },
+        "mr": {
+            "scholarship": (
+                "महाराष्ट्र आणि केंद्र सरकारच्या प्रमुख शिष्यवृत्ती योजना:\n"
+                "• राजर्षी छत्रपती शाहू महाराज शिक्षण शुल्क शिष्यवृत्ती योजना (EBC) — कौटुंबिक उत्पन्न ₹8,00,000 पर्यंत असल्यास 50% शिक्षण व परीक्षा शुल्क सवलत (mahadbt.maharashtra.gov.in)\n"
+                "• डॉ. पंजाबराव देशमुख वसतिगृह निर्वाह भत्ता योजना — ₹20,000–₹30,000 प्रति वर्ष\n"
+                "• मॅट्रिकोत्तर शिष्यवृत्ती (SC/ST/OBC/VJNT/SBC) — MahaDBT पोर्टलवर\n\n"
+                "अंतिम पात्रतेसाठी नेहमी अधिकृत MahaDBT पोर्टलवर खात्री करा."
+            ),
+            "farmer": (
+                "महाराष्ट्रातील शेतकऱ्यांसाठी प्रमुख योजना:\n"
+                "• नमो शेतकरी महासन्मान निधी योजना — ₹6,000 प्रति वर्ष राज्य सहाय्य\n"
+                "• PM-KISAN — ₹6,000 प्रति वर्ष केंद्रीय सहाय्य\n\n"
+                "तुमची प्रोफाइल पूर्ण करा आणि अचूक पात्रतेसाठी AI मूल्यांकन चालवा."
+            ),
+            "health": (
+                "महाराष्ट्रातील प्रमुख आरोग्य योजना:\n"
+                "• महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY) — शिधापत्रिका धारक कुटुंबांसाठी ₹5,00,000/वर्ष पर्यंत कॅशलेस उपचार (jeevandayee.gov.in)\n"
+                "• आयुष्मान भारत (PMJAY) — ₹5,00,000/वर्ष आरोग्य विमा"
+            ),
+            "document": (
+                "महाराष्ट्र योजनांसाठी लागणारी सामान्य कागदपत्रे:\n"
+                "• महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)\n"
+                "• तहसीलदार यांचे उत्पन्न प्रमाणपत्र\n"
+                "• बँक खात्याशी संलग्न आधार कार्ड\n"
+                "• जात / नॉन-क्रीमी लेयर प्रमाणपत्र (लागू असल्यास)\n\n"
+                "योजनानिहाय यादीसाठी 'कागदपत्रे व OCR' विभाग पहा."
+            ),
+            "default": (
+                "मी तुम्हाला महाराष्ट्र आणि केंद्र सरकारच्या योजना शोधण्यात, पात्रता तपासण्यात, आवश्यक कागदपत्रे "
+                "समजून घेण्यात आणि अर्ज प्रक्रियेत मराठीत मदत करू शकतो. तुम्हाला कोणत्या योजनेबद्दल माहिती हवी आहे?"
+            ),
+        },
     }
 
-    for keyword, response in responses_en.items():
-        if keyword in msg_lower:
-            if language == "hi":
-                return f"[हिंदी समर्थन के लिए LLM API key कॉन्फ़िगर करें]\n\n{response}"
-            return response
-
-    if language == "en":
-        return (
-            "I can help you discover government schemes, check eligibility, understand required documents "
-            "and get application guidance. Please:\n"
-            "1. Complete your profile for personalized recommendations\n"
-            "2. Use 'Discover Schemes' to find relevant schemes\n"
-            "3. Run the full AI assessment for detailed eligibility analysis\n\n"
-            "What would you like to know about?"
-        )
-    elif language == "hi":
-        return (
-            "मैं आपको सरकारी योजनाओं की जानकारी, पात्रता और आवेदन प्रक्रिया में मदद कर सकता हूं। "
-            "कृपया अपना प्रोफाइल पूरा करें और 'योजनाएं खोजें' पर क्लिक करें।"
-        )
-    else:
-        return (
-            "मी तुम्हाला सरकारी योजनांची माहिती, पात्रता आणि अर्ज प्रक्रियेत मदत करू शकतो. "
-            "कृपया तुमची प्रोफाइल पूर्ण करा."
-        )
+    lang_map = responses.get(lang, responses["en"])
+    if any(k in msg_lower for k in ("scholarship", "student", "ebc", "mahadbt", "शिष्यवृत्ती", "छात्रवृत्ति", "शिक्षण")):
+        return lang_map["scholarship"]
+    if any(k in msg_lower for k in ("farmer", "kisan", "shetkari", "शेतकरी", "किसान", "कृषी")):
+        return lang_map["farmer"]
+    if any(k in msg_lower for k in ("health", "mjpjay", "ayushman", "आरोग्य", "स्वास्थ्य", "अस्पताल")):
+        return lang_map["health"]
+    if any(k in msg_lower for k in ("document", "certificate", "ocr", "कागदपत्र", "दस्तावेज", "प्रमाणपत्र")):
+        return lang_map["document"]
+    return lang_map["default"]
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -169,32 +233,49 @@ async def chat(
 ):
     """AI assistant chat endpoint."""
     session_id = request.session_id or str(uuid.uuid4())
+    lang = norm_lang(request.language)
 
     if session_id not in _conversations:
         _conversations[session_id] = []
 
     history = _conversations[session_id]
 
+    # Load user profile context if available
+    prof_res = await db.execute(select(CitizenProfile).where(CitizenProfile.user_id == user_id))
+    db_prof = prof_res.scalar_one_or_none()
+    profile_ctx = None
+    if db_prof and db_prof.consent_given:
+        profile_ctx = {
+            "state": db_prof.state,
+            "district": db_prof.district,
+            "age": db_prof.age,
+            "gender": db_prof.gender,
+            "occupation": db_prof.occupation,
+            "annual_income": db_prof.annual_income,
+            "income_range": db_prof.income_range,
+            "education_level": db_prof.education_level,
+            "caste_category": db_prof.caste_category,
+            "primary_goal": db_prof.primary_goal,
+        }
+
     response_text = await _get_llm_response(
         message=request.message,
         conversation_history=history,
-        language=request.language,
+        language=lang,
+        context=profile_ctx,
     )
 
-    # Update history
     history.append({"role": "user", "content": request.message})
     history.append({"role": "assistant", "content": response_text})
-
-    # Keep last 20 messages
     _conversations[session_id] = history[-20:]
 
     return ChatResponse(
         response=response_text,
-        language=request.language,
+        language=lang,
         session_id=session_id,
         sources=[],
         suggested_schemes=[],
-        disclaimer=CHAT_DISCLAIMER,
+        disclaimer=msg(lang, "disclaimer_chat"),
     )
 
 

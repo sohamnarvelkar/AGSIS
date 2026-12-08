@@ -9,6 +9,7 @@ from app.database.session import get_db
 from app.models.models import CitizenProfile, EligibilityAssessment
 from app.schemas.schemas import WorkflowRequest, WorkflowResponse
 from app.core.security import get_current_user_id, get_optional_user_id
+from app.core.i18n import msg
 from app.graph.workflow import run_agsis_workflow
 
 router = APIRouter(prefix="/workflow", tags=["AI Workflow"])
@@ -92,7 +93,7 @@ async def run_workflow(
         "missing_fields": final_state.get("missing_fields", []),
         "warnings": final_state.get("warnings", []),
         "errors": final_state.get("errors", []),
-        "disclaimer": DISCLAIMER,
+        "disclaimer": msg(request.language, "disclaimer_workflow"),
     }
 
 
@@ -111,7 +112,10 @@ async def get_session(
 
 
 @router.post("/demo", response_model=dict)
-async def run_demo_workflow(user_id: str = Depends(get_current_user_id)):
+async def run_demo_workflow(
+    language: str = "en",
+    user_id: str = Depends(get_current_user_id),
+):
     """
     Run the hackathon demo workflow with fictional student profile.
     Clearly marked as DEMO data.
@@ -137,7 +141,7 @@ async def run_demo_workflow(user_id: str = Depends(get_current_user_id)):
     final_state = await run_agsis_workflow(
         citizen_profile=demo_profile,
         user_id=user_id,
-        language="en",
+        language=language,
         is_demo=True,
     )
 
@@ -163,5 +167,5 @@ async def run_demo_workflow(user_id: str = Depends(get_current_user_id)):
         "final_response": final_state.get("final_response", ""),
         "warnings": final_state.get("warnings", []),
         "errors": final_state.get("errors", []),
-        "disclaimer": DISCLAIMER,
+        "disclaimer": msg(request.language, "disclaimer_workflow"),
     }

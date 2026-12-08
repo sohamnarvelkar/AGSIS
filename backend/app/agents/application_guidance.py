@@ -11,6 +11,7 @@ from langsmith import traceable
 from app.graph.state import AGSISWorkflowState, ApplicationRoadmapState, ApplicationStep
 from app.services.scheme_seed import SEED_SCHEMES
 from app.core.llm import invoke_structured_llm
+from app.core.i18n import msg
 
 logger = logging.getLogger("agsis.agents.guidance")
 
@@ -207,6 +208,7 @@ def run_application_guidance_agent(state: AGSISWorkflowState) -> AGSISWorkflowSt
                     "You are the Application Guidance Agent for AGSIS. "
                     "For each scheme_id, summarize in 1 concise sentence which government authority "
                     "verifies or approves the application, based ONLY on the provided steps and portal. "
+                    f"Respond in language '{state.get('language', 'en')}'. "
                     "NEVER invent URLs or deadlines."
                 ),
                 user_prompt=str([

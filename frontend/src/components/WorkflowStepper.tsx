@@ -1,21 +1,23 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { User, Brain, Search, FileText, MessageSquare, CheckCircle } from 'lucide-react';
+import { useLang } from '../context/LangContext';
 
 interface WorkflowStepperProps {
   profileComplete?: boolean;
 }
 
-const STEPS = [
-  { num: 1, to: '/profile', label: 'Profile', icon: User },
-  { num: 2, to: '/workflow', label: 'AI Assessment', icon: Brain },
-  { num: 3, to: '/schemes', label: 'Schemes', icon: Search },
-  { num: 4, to: '/documents', label: 'Documents & OCR', icon: FileText },
-  { num: 5, to: '/assistant', label: 'AI Assistant', icon: MessageSquare },
-];
-
 export default function WorkflowStepper({ profileComplete = false }: WorkflowStepperProps) {
   const location = useLocation();
+  const { t } = useLang();
+
+  const STEPS = [
+    { num: 1, to: '/profile', label: t('stepper.profile'), icon: User },
+    { num: 2, to: '/workflow', label: t('stepper.workflow'), icon: Brain },
+    { num: 3, to: '/schemes', label: t('stepper.schemes'), icon: Search },
+    { num: 4, to: '/documents', label: t('stepper.documents'), icon: FileText },
+    { num: 5, to: '/assistant', label: t('stepper.assistant'), icon: MessageSquare },
+  ];
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 mb-6 shadow-sm overflow-x-auto">

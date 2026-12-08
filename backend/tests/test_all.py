@@ -62,11 +62,53 @@ def test_student_scholarship_eligible():
         "annual_income": 400000,
         "education_level": "higher_secondary",
         "caste_category": "GENERAL",
+        "additional_context": {"CAP Admission & Family Limit": True},
     }
     res = assess_scheme_eligibility(ebc_scheme, eligible_student)
     assert res["overall_status"] == "ELIGIBLE"
     income_cond = next(c for c in res["conditions"] if c["condition"] == "Annual Income")
     assert income_cond["state"] == "SATISFIED"
+
+
+def test_caste_category_strict_evaluation():
+    sc_scheme = SCHEME_LOOKUP["NSP-POST-MAT-SC-ST"]
+    general_student = {
+        "state": "maharashtra",
+        "age": 19,
+        "occupation": "student",
+        "annual_income": 150000,
+        "education_level": "higher_secondary",
+        "caste_category": "GENERAL",
+    }
+    res_gen = assess_scheme_eligibility(sc_scheme, general_student)
+    assert res_gen["overall_status"] == "NOT_ELIGIBLE"
+    caste_cond = next(c for c in res_gen["conditions"] if c["condition"] == "Social / Caste Category")
+    assert caste_cond["state"] == "NOT_SATISFIED"
+
+    sc_student = {**general_student, "caste_category": "SC"}
+    res_sc = assess_scheme_eligibility(sc_scheme, sc_student)
+    assert res_sc["overall_status"] == "ELIGIBLE"
+
+
+def test_profile_specific_discovery_excludes_irrelevant():
+    male_gen_student = {
+        "state": "maharashtra",
+        "age": 19,
+        "gender": "male",
+        "occupation": "student",
+        "annual_income": 150000,
+        "education_level": "higher_secondary",
+        "caste_category": "GENERAL",
+        "is_bpl": False,
+    }
+    cands = _fallback_scheme_discovery(male_gen_student)
+    ids = {c["scheme_id"] for c in cands}
+    assert "MAHA-RCSM-EBC-SCHOLARSHIP" in ids
+    assert "MAHA-LADKI-BAHIN" not in ids
+    assert "PM-KISAN" not in ids
+    assert "MAHA-NAMO-SHETKARI" not in ids
+    assert "NSP-POST-MAT-SC-ST" not in ids
+    assert "MAHA-POST-MATRIC-OBC-SBC" not in ids
 
 
 def test_student_scholarship_income_exceeded():
@@ -223,7 +265,7 @@ def test_individual_agent_3_eligibility_assessment():
     }
     out = run_eligibility_assessment_agent(state)
     assert len(out["eligibility_results"]) == 1
-    assert out["eligibility_results"][0]["overall_status"] == "ELIGIBLE"
+    assert out["eligibility_results"][0]["overall_status"] == "POTENTIALLY_ELIGIBLE"
     assert out["agent_statuses"][-1]["agent_name"] == "EligibilityAssessmentAgent"
 
 
@@ -453,5 +495,38 @@ def test_api_unauthenticated_and_admin_authorization():
                 "language": lang,
             })
             assert r_chat.status_code == 200
-            assert r_chat.json()["language"] == lang
-            assert len(r_chat.json()["response"]) > 10
+            data = r_chat.json()
+            assert data["language"] == lang
+            assert len(data["response"]) > 10
+            if lang in ("hi", "mr"):
+                assert any("\u0900" <= ch <= "\u097f" for ch in data["response"])
+                assert any("\u0900" <= ch <= "\u097f" for ch in data["disclaimer"])
+
+
+@pytest.mark.asyncio
+async def test_workflow_multilingual_hi_mr():
+    profile = {
+        "state": "maharashtra",
+        "district": "Pune",
+        "age": 20,
+        "gender": "female",
+        "caste_category": "OBC",
+        "occupation": "student",
+        "education_level": "undergraduate",
+        "annual_income": 150000,
+        "consent_given": True,
+    }
+    for lang in ("hi", "mr"):
+        res = await run_agsis_workflow(
+            citizen_profile=profile,
+            user_id="test-user",
+            language=lang,
+            is_demo=False,
+        )
+        assert len(res["eligibility_results"]) > 0
+        first_elig = res["eligibility_results"][0]
+        assert len(first_elig["conditions"]) > 0
+        assert any("\u0900" <= ch <= "\u097f" for ch in first_elig["conditions"][0]["explanation"])
+        assert len(first_elig["next_steps"]) > 0
+        assert any("\u0900" <= ch <= "\u097f" for ch in first_elig["next_steps"][-1])
+        assert any("\u0900" <= ch <= "\u097f" for ch in res["final_response"])

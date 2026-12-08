@@ -11,6 +11,7 @@ from langsmith import traceable
 from app.graph.state import AGSISWorkflowState, ConditionResult, SchemeEligibilityResult
 from app.services.scheme_seed import SEED_SCHEMES
 from app.core.llm import invoke_structured_llm
+from app.core.i18n import msg, norm_lang
 
 logger = logging.getLogger("agsis.agents.eligibility")
 
@@ -29,7 +30,7 @@ EDUCATION_ORDER = [
     "undergraduate", "postgraduate", "doctorate", "vocational"
 ]
 
-CASTE_CATEGORIES = {"SC", "ST", "OBC", "EWS", "GENERAL", "GEN"}
+CASTE_CATEGORIES = {"GENERAL", "GEN", "EWS", "OBC", "SC", "ST"}
 
 
 def _eval_numeric(profile_val: Optional[float], operator: str, threshold: float) -> Optional[bool]:
@@ -91,14 +92,100 @@ def _eval_income(profile: dict, rule: dict) -> ConditionResult:
                 evidence_reference=rule.get("source_reference"),
             )
 
+    return None
+
+
+def _eval_caste_category(profile: dict, rule: dict) -> Optional[ConditionResult]:
+    required_categories = rule.get("caste_categories")
+    if not required_categories:
+        return None
+
+    required_upper = [c.upper() for c in required_categories]
+    required_str = " / ".join(required_upper)
+    profile_caste = (profile.get("caste_category") or "").strip().upper()
+
+    if not profile_caste:
+        return ConditionResult(
+            condition="Social / Caste Category",
+            state="UNKNOWN",
+            profile_value=None,
+            required_value=required_str,
+            explanation=f"Caste category not provided. This scheme is restricted to {required_str}.",
+            evidence_reference=rule.get("source_reference"),
+        )
+
+    if profile_caste in required_upper:
+        return ConditionResult(
+            condition="Social / Caste Category",
+            state="SATISFIED",
+            profile_value=profile_caste,
+            required_value=required_str,
+            explanation=f"Your category ({profile_caste}) is eligible for this scheme ({required_str}).",
+            evidence_reference=rule.get("source_reference"),
+        )
+
     return ConditionResult(
-        condition="Annual Income",
-        state="SATISFIED",
-        profile_value=display_val,
-        required_value="No income restriction",
-        explanation="This scheme has no income restriction.",
-        evidence_reference=None,
+        condition="Social / Caste Category",
+        state="NOT_SATISFIED",
+        profile_value=profile_caste,
+        required_value=required_str,
+        explanation=f"This scheme is exclusively for {required_str} categories. Your profile lists {profile_caste}.",
+        evidence_reference=rule.get("source_reference"),
     )
+
+
+def _eval_special_conditions(profile: dict, scheme: dict) -> List[ConditionResult]:
+    """Evaluate scheme-specific conditions that require document/authority confirmation."""
+    rules = scheme.get("eligibility_rules", {})
+    special = rules.get("special_conditions") or []
+    scheme_id = scheme.get("id", "")
+
+    if not special:
+        defaults = {
+            "MAHA-RCSM-EBC-SCHOLARSHIP": [
+                ("CAP Admission & Family Limit", "Admission through Centralized Admission Process (CAP) and max 2 children per family.")
+            ],
+            "MAHA-PANJABRAO-DESHMUKH-HOSTEL": [
+                ("Marginal Farmer / Registered Labourer Parent & Hostel Stay", "Parent must hold Alp-Bhudharak (marginal farmer) or registered labourer status and student must reside in a hostel/rented room.")
+            ],
+            "CENTRAL-SECTOR-SCHOLARSHIP": [
+                ("Class 12 Merit Cutoff (80th Percentile)", "Must have scored above the 80th percentile in Class 12 board examination.")
+            ],
+            "MAHA-MJPJAY-HEALTH": [
+                ("Valid Maharashtra Ration Card", "Family must hold a valid Yellow, Orange, or White Ration Card issued in Maharashtra.")
+            ],
+        }
+        special = defaults.get(scheme_id, [])
+
+    results: List[ConditionResult] = []
+    ctx = profile.get("additional_context") or {}
+    for item in special:
+        if isinstance(item, tuple):
+            cond_name, cond_desc = item
+        elif isinstance(item, dict):
+            cond_name, cond_desc = item.get("name", "Additional Criterion"), item.get("description", "")
+        else:
+            cond_name, cond_desc = "Additional Criterion", str(item)
+
+        if ctx.get(cond_name) is True:
+            results.append(ConditionResult(
+                condition=cond_name,
+                state="SATISFIED",
+                profile_value="Confirmed",
+                required_value=cond_desc,
+                explanation=f"Confirmed by user: {cond_desc}",
+                evidence_reference=rules.get("source_reference"),
+            ))
+        else:
+            results.append(ConditionResult(
+                condition=cond_name,
+                state="NEEDS_INTERPRETATION",
+                profile_value="Needs confirmation",
+                required_value=cond_desc,
+                explanation=f"Requires document/user confirmation: {cond_desc}",
+                evidence_reference=rules.get("source_reference"),
+            ))
+    return results
 
 
 def _eval_age(profile: dict, rule: dict) -> Optional[ConditionResult]:
@@ -349,7 +436,47 @@ def _eval_bpl(profile: dict, rule: dict) -> Optional[ConditionResult]:
     return None
 
 
-def assess_scheme_eligibility(scheme: dict, profile: dict) -> SchemeEligibilityResult:
+def _localize_condition(cond: ConditionResult, lang: str) -> ConditionResult:
+    if lang == "en":
+        return cond
+    name_map = {
+        "Annual Income": "cond_income",
+        "Age": "cond_age",
+        "Occupation": "cond_occupation",
+        "Education Level": "cond_education",
+        "State Residency": "cond_state",
+        "Gender": "cond_gender",
+        "BPL Status": "cond_bpl",
+        "Social / Caste Category": "cond_caste",
+    }
+    key = name_map.get(cond["condition"])
+    if key:
+        cond["condition"] = msg(lang, key)
+    st = cond["state"]
+    val = cond.get("profile_value")
+    req = cond.get("required_value")
+    if key == "cond_income":
+        cond["explanation"] = msg(lang, f"income_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_age":
+        cond["explanation"] = msg(lang, f"age_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_occupation":
+        cond["explanation"] = msg(lang, f"occ_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_education":
+        cond["explanation"] = msg(lang, f"edu_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_state":
+        cond["explanation"] = msg(lang, f"state_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_gender":
+        cond["explanation"] = msg(lang, f"gender_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_bpl":
+        cond["explanation"] = msg(lang, f"bpl_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif key == "cond_caste":
+        cond["explanation"] = msg(lang, f"caste_{st.lower()}", val=val, req=req) if st in ("SATISFIED", "NOT_SATISFIED", "UNKNOWN") else cond["explanation"]
+    elif st == "NEEDS_INTERPRETATION":
+        cond["explanation"] = msg(lang, "special_needs_confirm", desc=req or "")
+    return cond
+
+
+def assess_scheme_eligibility(scheme: dict, profile: dict, language: str = "en") -> SchemeEligibilityResult:
     """
     Deterministically assess eligibility for a single scheme.
     Returns structured result with per-condition states.
@@ -361,9 +488,10 @@ def assess_scheme_eligibility(scheme: dict, profile: dict) -> SchemeEligibilityR
 
     # 1. Income
     income_result = _eval_income(profile, rules)
-    conditions.append(income_result)
-    if income_result["state"] == "UNKNOWN":
-        missing_info.append("Annual household income")
+    if income_result:
+        conditions.append(income_result)
+        if income_result["state"] == "UNKNOWN":
+            missing_info.append("Annual household income")
 
     # 2. Age
     age_result = _eval_age(profile, rules)
@@ -405,6 +533,17 @@ def assess_scheme_eligibility(scheme: dict, profile: dict) -> SchemeEligibilityR
         if bpl_result["state"] == "UNKNOWN":
             missing_info.append("BPL card status")
 
+    # 8. Caste / Social Category
+    caste_result = _eval_caste_category(profile, rules)
+    if caste_result:
+        conditions.append(caste_result)
+        if caste_result["state"] == "UNKNOWN":
+            missing_info.append("Social / Caste category")
+
+    # 9. Scheme-specific special conditions
+    special_results = _eval_special_conditions(profile, scheme)
+    conditions.extend(special_results)
+
     # ─── Determine overall status ───────────────────────────────
     satisfied = [c for c in conditions if c["state"] == "SATISFIED"]
     not_satisfied = [c for c in conditions if c["state"] == "NOT_SATISFIED"]
@@ -419,31 +558,34 @@ def assess_scheme_eligibility(scheme: dict, profile: dict) -> SchemeEligibilityR
         )
     elif unknown or needs_interp:
         overall = "POTENTIALLY_ELIGIBLE"
-        warnings.append(
-            f"{len(unknown)} condition(s) could not be evaluated due to missing information. "
-            "Please provide the missing details for a more accurate assessment."
-        )
+        if unknown:
+            warnings.append(
+                f"{len(unknown)} condition(s) could not be evaluated due to missing profile information."
+            )
+        if needs_interp:
+            warnings.append(
+                f"{len(needs_interp)} scheme-specific condition(s) require document or authority confirmation."
+            )
     elif satisfied:
         overall = "ELIGIBLE"
     else:
         overall = "INSUFFICIENT_INFO"
 
     # Next steps
+    lang = norm_lang(language)
+    conditions = [_localize_condition(c, lang) for c in conditions]
     next_steps = []
     if overall == "ELIGIBLE":
-        next_steps.append("Review the application requirements and prepare required documents.")
-        next_steps.append(f"Visit the official portal: {scheme.get('official_portal_url', 'See scheme details')}")
+        next_steps.append(msg(lang, "next_eligible_1"))
+        next_steps.append(msg(lang, "next_eligible_2", portal=scheme.get("official_portal_url", "")))
     elif overall == "POTENTIALLY_ELIGIBLE":
-        next_steps.append("Provide the missing information above for a more accurate assessment.")
-        next_steps.append("Contact the concerned department to verify your eligibility.")
+        next_steps.append(msg(lang, "next_potential_1"))
+        next_steps.append(msg(lang, "next_potential_2"))
     elif overall == "NOT_ELIGIBLE":
-        next_steps.append("Review the eligibility criteria and check if any exception applies.")
-        next_steps.append("Explore other schemes that may be more suitable for your profile.")
+        next_steps.append(msg(lang, "next_not_eligible_1"))
+        next_steps.append(msg(lang, "next_not_eligible_2"))
 
-    next_steps.append(
-        "IMPORTANT: This is an indicative assessment only. "
-        "Final eligibility is determined by the government authority."
-    )
+    next_steps.append(msg(lang, "disclaimer_eligibility"))
 
     return SchemeEligibilityResult(
         scheme_id=scheme["id"],
@@ -488,7 +630,7 @@ def run_eligibility_assessment_agent(state: AGSISWorkflowState) -> AGSISWorkflow
             scheme_id = candidate.get("scheme_id", "")
             scheme = scheme_lookup.get(scheme_id)
             if scheme:
-                result = assess_scheme_eligibility(scheme, profile)
+                result = assess_scheme_eligibility(scheme, profile, language=state.get("language", "en"))
                 results.append(result)
             else:
                 # Scheme not in seed — insufficient info
@@ -501,6 +643,10 @@ def run_eligibility_assessment_agent(state: AGSISWorkflowState) -> AGSISWorkflow
                     next_steps=["Please check the official scheme portal for eligibility criteria."],
                     warnings=["Eligibility could not be assessed without scheme data."],
                 ))
+
+        # Sort results so Eligible and Potentially Eligible appear first
+        priority = {"ELIGIBLE": 0, "POTENTIALLY_ELIGIBLE": 1, "INSUFFICIENT_INFO": 2, "NOT_ELIGIBLE": 3}
+        results.sort(key=lambda r: priority.get(r["overall_status"], 4))
 
         # LLM enrichment: generate plain-language guidance without overriding deterministic states
         if results:

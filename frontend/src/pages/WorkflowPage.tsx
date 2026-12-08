@@ -57,7 +57,7 @@ export default function WorkflowPage() {
     setResult(null);
     try {
       const res = demo
-        ? await workflowAPI.demo()
+        ? await workflowAPI.demo(language)
         : await workflowAPI.run({ language });
       setResult(res.data);
       setRunDemo(demo);
@@ -115,10 +115,10 @@ export default function WorkflowPage() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-navy-900 flex items-center gap-3">
             <Brain className="w-8 h-8 text-navy-600" />
-            AI Workflow Engine
+            {t('workflow.title')}
           </h1>
           <p className="text-gray-500 mt-2">
-            Run the 6-agent LangGraph orchestration to discover and assess schemes for your profile.
+            {t('workflow.subtitle')}
           </p>
         </div>
 
@@ -127,21 +127,21 @@ export default function WorkflowPage() {
           <div className="grid md:grid-cols-2 gap-4 mb-8">
             <div className="card border-2 border-navy-100 hover:border-navy-300 transition-colors">
               <Brain className="w-10 h-10 text-navy-600 mb-3" />
-              <h3 className="text-lg font-bold text-navy-900 mb-1">Run My Assessment</h3>
-              <p className="text-gray-500 text-sm mb-4">Uses your saved profile to find personalized scheme matches.</p>
+              <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.run_mine')}</h3>
+              <p className="text-gray-500 text-sm mb-4">{t('workflow.run_mine_desc')}</p>
               <button onClick={() => runWorkflow(false)} className="btn-primary w-full justify-center">
-                Start AI Workflow
+                {t('workflow.start_btn')}
               </button>
             </div>
             <div className="card border-2 border-saffron-100 hover:border-saffron-300 transition-colors">
               <div className="text-3xl mb-3">🎓</div>
-              <h3 className="text-lg font-bold text-navy-900 mb-1">Demo Mode</h3>
-              <p className="text-gray-500 text-sm mb-2">Fictional profile: Student in Maharashtra seeking education scholarships (MahaDBT).</p>
+              <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.demo_title')}</h3>
+              <p className="text-gray-500 text-sm mb-2">{t('workflow.demo_desc')}</p>
               <div className="bg-saffron-50 border border-saffron-200 rounded-lg p-2 text-xs text-saffron-800 mb-4">
-                ⚠ All demo data is fictional. For demonstration only.
+                {t('demo.banner')}
               </div>
               <button onClick={() => runWorkflow(true)} className="btn-teal w-full justify-center">
-                Run Demo Workflow
+                {t('workflow.demo_btn')}
               </button>
             </div>
           </div>
@@ -193,11 +193,11 @@ export default function WorkflowPage() {
             {/* Workflow Result Tabs */}
             <div className="flex flex-wrap gap-2 mb-6 bg-white p-2 rounded-2xl border border-gray-200 shadow-sm">
               {[
-                { id: 'eligibility', label: `1. Eligibility (${result.eligibility_results?.length || 0})` },
-                { id: 'documents', label: `2. Documents & OCR (${result.document_requirements?.length || 0})` },
-                { id: 'roadmap', label: `3. Roadmap (${result.application_roadmaps?.length || 0})` },
-                { id: 'verification', label: '4. Verification' },
-                { id: 'agents', label: `5. Agent Trace (${result.agent_statuses?.length || 0})` },
+                { id: 'eligibility', label: `${t('workflow.tab_elig')} (${result.eligibility_results?.length || 0})` },
+                { id: 'documents', label: `${t('workflow.tab_docs')} (${result.document_requirements?.length || 0})` },
+                { id: 'roadmap', label: `${t('workflow.tab_roadmap')} (${result.application_roadmaps?.length || 0})` },
+                { id: 'verification', label: t('workflow.tab_verify') },
+                { id: 'agents', label: `${t('workflow.tab_agents')} (${result.agent_statuses?.length || 0})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -487,7 +487,7 @@ export default function WorkflowPage() {
 
             {/* Reset */}
             <button onClick={() => { setResult(null); setOcrResult(null); }} className="btn-secondary">
-              Run New Workflow
+              {t('workflow.reset')}
             </button>
           </>
         )}
