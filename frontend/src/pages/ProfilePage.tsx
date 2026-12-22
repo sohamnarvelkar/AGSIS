@@ -193,6 +193,7 @@ export default function ProfilePage() {
           <option value="ST">ST (Scheduled Tribe)</option>
           <option value="OBC">OBC (Other Backward Class)</option>
           <option value="EWS">EWS (Economically Weaker Section)</option>
+          <option value="EBC">EBC (Economically Backward Class)</option>
           <option value="GENERAL">General</option>
         </select>
         <p className="text-xs text-gray-400 mt-1">Required only for category-specific scheme eligibility. This is optional.</p>

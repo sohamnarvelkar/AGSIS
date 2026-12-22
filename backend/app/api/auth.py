@@ -195,15 +195,16 @@ async def demo_login(
     # Seed sample citizen profile for Citizen Demo so dashboard/workflow work immediately
     if not is_admin:
         prof_res = await db.execute(select(CitizenProfile).where(CitizenProfile.user_id == demo_user.id))
-        if not prof_res.scalar_one_or_none():
+        existing_prof = prof_res.scalar_one_or_none()
+        if not existing_prof:
             db.add(CitizenProfile(
                 user_id=demo_user.id,
                 consent_given=True,
                 state="maharashtra",
-                district="pune",
+                district="bhandara",
                 age=20,
-                gender="female",
-                caste_category="OBC",
+                gender="male",
+                caste_category="EBC",
                 occupation="student",
                 annual_income=150000,
                 income_range="1l_1.5l",
@@ -216,6 +217,19 @@ async def demo_login(
                 missing_fields=[],
             ))
             await db.commit()
+        else:
+            changed = False
+            if existing_prof.district == "pune":
+                existing_prof.district = "bhandara"
+                changed = True
+            if existing_prof.gender != "male":
+                existing_prof.gender = "male"
+                changed = True
+            if existing_prof.caste_category != "EBC":
+                existing_prof.caste_category = "EBC"
+                changed = True
+            if changed:
+                await db.commit()
 
     token = create_access_token({
         "sub": demo_user.id,

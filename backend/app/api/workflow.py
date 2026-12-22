@@ -130,7 +130,7 @@ async def run_demo_workflow(
         "income_range": "1l_1.5l",
         "education_level": "higher_secondary",
         "is_bpl": False,
-        "caste_category": "GENERAL",
+        "caste_category": "EBC",
         "primary_goal": "Find financial assistance & scholarship for higher education in Maharashtra",
         "consent_given": True,
         "is_demo_data": True,

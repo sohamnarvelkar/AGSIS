@@ -10,7 +10,7 @@ import { workflowAPI, documentsAPI } from '../services/api';
 
 const DEMO_PROFILE = {
   name: 'Soham (Demo Citizen Profile)',
-  state: 'Maharashtra (Nagpur)',
+  state: 'Maharashtra (Bhandara)',
   occupation: 'Student',
   education: 'Undergraduate (B.Tech 1st Year)',
   caste_category: 'GENERAL / EBC eligible',
@@ -58,7 +58,7 @@ export default function DemoPage() {
           aadhaar_detected: true,
           aadhaar_note: 'Aadhaar sequence detected (Redacted as per privacy rules)',
         },
-        extracted_text: `GOVERNMENT OF MAHARASHTRA\nREVENUE & FOREST DEPARTMENT - TEHSIL, BHANDARA\nCERTIFICATE OF ANNUAL INCOME\n\nThis is to certify that Soham, resident of Pune, Maharashtra has a total gross annual family income of ₹1,50,000 (Rupees One Lakh Fifty Thousand only) from all sources for the financial year 2023-2024.\nDate: 12/06/2024\nSeal: Tehsildar Haveli, Pune`,
+        extracted_text: `GOVERNMENT OF MAHARASHTRA\nREVENUE & FOREST DEPARTMENT - TEHSIL BHANDARA, BHANDARA\nCERTIFICATE OF ANNUAL INCOME\n\nThis is to certify that Soham, resident of Bhandara, Maharashtra has a total gross annual family income of ₹1,50,000 (Rupees One Lakh Fifty Thousand only) from all sources for the financial year 2023-2024.\nDate: 12/06/2024\nSeal: Tehsildar Bhandara`,
       });
       setOcrLoading(false);
     }, 1200);
