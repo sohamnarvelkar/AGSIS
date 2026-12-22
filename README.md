@@ -1,15 +1,17 @@
-# AGSIS: Autonomous Government Scheme Intelligence System
-### *"RIGHT SCHEME. RIGHT CITIZEN. RIGHT GUIDANCE."*
+# SchemeSaarthi (AGSIS)
+### *Plain-Language Scheme Discovery & Application Readiness Assistant*
 
-[![Hackathon](https://img.shields.io/badge/Central%20India%20Hackathon%204.0-DeepTech-blue)](https://cih4.in)
 [![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-teal.svg)](https://fastapi.tiangolo.com)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-orange.svg)](https://langchain-ai.github.io/langgraph/)
+[![ChromaDB](https://img.shields.io/badge/ChromaDB-RAG-purple.svg)](https://www.trychroma.com/)
 [![React](https://img.shields.io/badge/React-18-cyan.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38bdf8.svg)](https://tailwindcss.com)
 
-AGSIS is a production-grade, full-stack Agentic AI platform built for **Central India Hackathon 4.0 (DeepTech)**. It solves welfare discovery fragmentation by coordinating **six specialized AI agents** over **LangGraph**, executing deterministic eligibility evaluations in Python code, performing RAG retrieval with ChromaDB, extracting text via OCR, and enforcing source authenticity through an official-source verification gatekeeper.
+**SchemeSaarthi** is a full-stack Agentic AI platform that helps Indian citizens discover government welfare schemes, check indicative eligibility, prepare required documents, and follow step-by-step application roadmaps in **English, Hindi (`हिंदी`), and Marathi (`मराठी`)**.
+
+It coordinates **six specialized AI agents** over **LangGraph**, combines **ChromaDB RAG** (with autonomous external `.gov.in` / `.nic.in` website & link extraction) with **deterministic eligibility rules**, provides **OCR-assisted document readiness**, and enforces source authenticity through an official-domain verification gatekeeper.
 
 ---
 
@@ -136,23 +138,19 @@ docker-compose up --build
 
 ---
 
-## 🏆 Hackathon Judges' Walkthrough (Demo Mode)
+## 🏆 Evaluator & Judge Walkthrough (Demo Mode)
 
-For evaluators and judges at Central India Hackathon 4.0:
+SchemeSaarthi provides one-click **Citizen Demo** and **Admin Demo** sessions so evaluators can explore the complete system without creating an account:
 
 1. Open **http://localhost:5173**.
-2. Click **"Try Demo Mode"** in the top navigation or hero section.
-3. You will enter the **Interactive Judge Walkthrough** featuring the verified test fixture:
-   - **Citizen**: Priya Deshmukh (Fictional profile)
-   - **Location**: Pune / Nagpur, Maharashtra
-   - **Occupation**: Student (Undergraduate 1st Year)
-   - **Annual Income**: ₹1,50,000 / year
-   - **Goal**: Higher education scholarship (MahaDBT)
-4. Click **"Trigger 6-Agent LangGraph Workflow"**:
-   - Observe live execution latency and summaries across all 6 agents.
-   - Inspect deterministic rule matching on Maharashtra Rajarshi Chhatrapati Shahu Maharaj EBC and Post-Matric schemes.
-   - Test the interactive OCR extraction simulator with sample Tehsildar certificates.
-   - View the quality verification layer verifying `*.maharashtra.gov.in` and `*.gov.in` domain roots.
+2. Choose **Citizen Demo** or **Admin Demo** from the top navigation bar, home screen, or `/login` portal:
+   - **Citizen Demo**: Loads a seeded Maharashtra student profile (`Pune, Maharashtra`, Undergraduate, ₹1,50,000/yr) and opens the Citizen Dashboard:
+     - **Profile Wizard & 6-Agent AI Assessment**: Run the LangGraph pipeline and inspect condition-by-condition deterministic eligibility (`SATISFIED`, `NOT_SATISFIED`, `UNKNOWN`, `NEEDS_INTERPRETATION`), document checklists, application roadmaps, and official-domain verification.
+     - **Documents & OCR**: Upload `PDF`, `JPG`, `JPEG`, or `PNG` files for PyMuPDF/Tesseract OCR extraction, confidence scoring, and citizen confirmation.
+     - **Autonomous Multilingual AI Assistant**: Ask scheme questions in **English, Hindi, or Marathi** — the assistant autonomously queries ChromaDB RAG, evaluates eligibility, and returns official portal citations.
+   - **Admin Demo**: Opens the Admin Dashboard featuring:
+     - **Real-Time Usage & Actions**: Live 5-second auto-refreshing analytics, registered users with stored profile data, top actions breakdown, and real-time activity feed.
+     - **Knowledge Base & RAG**: Autonomously fetch external `.gov.in` / `.nic.in` websites and linked guidelines, extract structured scheme info into the database, sync official sources, and test metadata-filtered RAG queries.
 
 ---
 
@@ -220,4 +218,4 @@ pytest tests/test_all.py -v
 
 ---
 
-*Developed for Central India Hackathon 4.0 — DeepTech Track.*
+*SchemeSaarthi — Plain-Language Scheme Discovery & Application Readiness Assistant.*
