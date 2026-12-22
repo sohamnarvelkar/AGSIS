@@ -1,14 +1,15 @@
 """AGSIS - Authentication Router"""
 import logging
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.database.session import get_db
-from app.models.models import User
-from app.schemas.schemas import UserRegister, UserLogin, TokenResponse, UserOut
+from app.models.models import User, CitizenProfile
+from app.schemas.schemas import UserRegister, UserLogin, DemoLoginRequest, TokenResponse, UserOut
 from app.core.security import hash_password, verify_password, create_access_token, get_current_user_id
 from app.core.config import settings
 
@@ -50,7 +51,7 @@ async def register(data: UserRegister, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login", response_model=TokenResponse)
 async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == data.email))
+    result = await db.execute(select(User).where(User.email == data.email.strip().lower()))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(data.password, user.hashed_password):
@@ -60,32 +61,121 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
         )
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is inactive")
+    if user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts must sign in via Admin Login.",
+        )
 
-    token = create_access_token({"sub": user.id, "email": user.email})
+    expires = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS) if data.remember_me else None
+    token = create_access_token({"sub": user.id, "email": user.email, "is_admin": False}, expires_delta=expires)
     return TokenResponse(
         access_token=token,
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,
-        is_admin=user.is_admin,
+        is_admin=False,
         is_demo=user.is_demo,
     )
 
 
+@router.post("/admin/register", response_model=TokenResponse, status_code=201)
+async def admin_register(data: UserRegister, db: AsyncSession = Depends(get_db)):
+    """Register a new administrator account."""
+    email_clean = data.email.strip().lower()
+    result = await db.execute(select(User).where(User.email == email_clean))
+    if result.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    admin_user = User(
+        email=email_clean,
+        hashed_password=hash_password(data.password),
+        full_name=data.full_name,
+        is_admin=True,
+        is_active=True,
+    )
+    db.add(admin_user)
+    try:
+        await db.commit()
+        await db.refresh(admin_user)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    token = create_access_token({"sub": admin_user.id, "email": admin_user.email, "is_admin": True})
+    logger.info(f"New admin registered: {admin_user.id}")
+    return TokenResponse(
+        access_token=token,
+        user_id=admin_user.id,
+        email=admin_user.email,
+        full_name=admin_user.full_name,
+        is_admin=True,
+        is_demo=False,
+    )
+
+
+@router.post("/admin/login", response_model=TokenResponse)
+async def admin_login(data: UserLogin, db: AsyncSession = Depends(get_db)):
+    """Dedicated login endpoint for administrators."""
+    result = await db.execute(select(User).where(User.email == data.email.strip().lower()))
+    user = result.scalar_one_or_none()
+
+    if not user or not verify_password(data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin email or password",
+        )
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Admin account is inactive")
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required. Please use the citizen login.",
+        )
+
+    expires = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS) if data.remember_me else None
+    token = create_access_token({"sub": user.id, "email": user.email, "is_admin": True}, expires_delta=expires)
+    logger.info(f"Admin logged in: {user.id}")
+    return TokenResponse(
+        access_token=token,
+        user_id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        is_admin=True,
+        is_demo=False,
+    )
+
+
 @router.post("/demo", response_model=TokenResponse)
-async def demo_login(db: AsyncSession = Depends(get_db)):
-    """Demo mode login for hackathon judges - no registration required."""
+async def demo_login(
+    req: Optional[DemoLoginRequest] = Body(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Demo mode login for hackathon judges — supports 'citizen' and restricted 'admin' demo roles."""
     if not settings.DEMO_MODE_ENABLED:
         raise HTTPException(status_code=404, detail="Demo mode not enabled")
 
-    result = await db.execute(select(User).where(User.email == settings.DEMO_USER_EMAIL))
+    role = (req.role if req else "citizen").lower()
+    if role == "admin":
+        demo_email = settings.DEMO_ADMIN_EMAIL
+        demo_password = settings.DEMO_ADMIN_PASSWORD
+        demo_name = "Demo Admin (Read-Only)"
+        is_admin = True
+    else:
+        demo_email = settings.DEMO_USER_EMAIL
+        demo_password = settings.DEMO_USER_PASSWORD
+        demo_name = "Demo Citizen (Priya Deshmukh - Fictional)"
+        is_admin = False
+
+    result = await db.execute(select(User).where(User.email == demo_email))
     demo_user = result.scalar_one_or_none()
 
     if not demo_user:
         demo_user = User(
-            email=settings.DEMO_USER_EMAIL,
-            hashed_password=hash_password(settings.DEMO_USER_PASSWORD),
-            full_name="Demo User (Priya Deshmukh - Fictional)",
+            email=demo_email,
+            hashed_password=hash_password(demo_password),
+            full_name=demo_name,
+            is_admin=is_admin,
             is_demo=True,
         )
         db.add(demo_user)
@@ -94,16 +184,50 @@ async def demo_login(db: AsyncSession = Depends(get_db)):
             await db.refresh(demo_user)
         except IntegrityError:
             await db.rollback()
-            res2 = await db.execute(select(User).where(User.email == settings.DEMO_USER_EMAIL))
+            res2 = await db.execute(select(User).where(User.email == demo_email))
             demo_user = res2.scalar_one()
+    elif demo_user.is_admin != is_admin or not demo_user.is_demo:
+        demo_user.is_admin = is_admin
+        demo_user.is_demo = True
+        await db.commit()
 
-    token = create_access_token({"sub": demo_user.id, "email": demo_user.email})
+    # Seed sample citizen profile for Citizen Demo so dashboard/workflow work immediately
+    if not is_admin:
+        prof_res = await db.execute(select(CitizenProfile).where(CitizenProfile.user_id == demo_user.id))
+        if not prof_res.scalar_one_or_none():
+            db.add(CitizenProfile(
+                user_id=demo_user.id,
+                consent_given=True,
+                state="maharashtra",
+                district="pune",
+                age=20,
+                gender="female",
+                caste_category="OBC",
+                occupation="student",
+                annual_income=150000,
+                income_range="1l_1.5l",
+                education_level="undergraduate",
+                is_bpl=False,
+                is_differently_abled=False,
+                family_size=4,
+                primary_goal="Find financial assistance & scholarship for undergraduate studies in Maharashtra",
+                completion_percentage=100.0,
+                missing_fields=[],
+            ))
+            await db.commit()
+
+    token = create_access_token({
+        "sub": demo_user.id,
+        "email": demo_user.email,
+        "is_admin": is_admin,
+        "is_demo": True,
+    })
     return TokenResponse(
         access_token=token,
         user_id=demo_user.id,
         email=demo_user.email,
         full_name=demo_user.full_name,
-        is_admin=False,
+        is_admin=is_admin,
         is_demo=True,
     )
 

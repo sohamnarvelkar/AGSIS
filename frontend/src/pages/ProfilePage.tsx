@@ -281,12 +281,12 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <WorkflowStepper profileComplete={!!form.state && !!form.age && !!form.occupation} />
         <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-navy-900">{t('profile.title')}</h1>
-          <p className="text-gray-500 mt-2">{t('profile.subtitle')}</p>
+        <div className="text-center mb-6 sm:mb-8">
+          <h1 className="page-title">{t('profile.title')}</h1>
+          <p className="page-subtitle">{t('profile.subtitle')}</p>
         </div>
 
         {/* Progress */}

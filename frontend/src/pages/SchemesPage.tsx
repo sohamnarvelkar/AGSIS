@@ -67,19 +67,19 @@ export default function SchemesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-navy-900 mb-2">{t('schemes.title')}</h1>
-          <p className="text-gray-500">{t('schemes.subtitle')}</p>
-          <div className="mt-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-            Scheme information is sourced from official government portals. Always verify at the official website before applying.
+      <div className="page-container">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="page-title mb-1.5">{t('schemes.title')}</h1>
+          <p className="page-subtitle">{t('schemes.subtitle')}</p>
+          <div className="mt-3 flex items-start sm:items-center gap-2 text-xs sm:text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-600 mt-0.5 sm:mt-0" />
+            <span>Scheme information is sourced from official government portals. Always verify at the official website before applying.</span>
           </div>
         </div>
 
         {/* Search & Filters */}
         <div className="card mb-6">
-          <form onSubmit={handleSearch} className="flex gap-3 mb-4">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3 mb-4">
             <div className="flex-1 relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
@@ -90,13 +90,13 @@ export default function SchemesPage() {
                 className="input pl-11"
               />
             </div>
-            <button type="submit" className="btn-primary">{t('schemes.search_btn')}</button>
+            <button type="submit" className="btn-primary w-full sm:w-auto">{t('schemes.search_btn')}</button>
           </form>
-          <div className="flex flex-wrap gap-3">
-            <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input w-auto text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3">
+            <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input w-full lg:w-auto text-sm py-2.5">
               {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
-            <select value={jurisdiction} onChange={e => { setJurisdiction(e.target.value); setPage(1); }} className="input w-auto text-sm">
+            <select value={jurisdiction} onChange={e => { setJurisdiction(e.target.value); setPage(1); }} className="input w-full lg:w-auto text-sm py-2.5">
               {JURISDICTIONS.map(j => <option key={j.value} value={j.value}>{j.label}</option>)}
             </select>
           </div>

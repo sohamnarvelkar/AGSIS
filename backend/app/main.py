@@ -25,12 +25,34 @@ async def lifespan(app: FastAPI):
 
     # Initialize database and seed verified schemes
     await init_db()
+    from sqlalchemy import select
     from app.database.session import AsyncSessionLocal
     from app.services.scheme_service import ensure_schemes_seeded
+    from app.models.models import User
+    from app.core.security import hash_password
+
     async with AsyncSessionLocal() as db:
         seeded = await ensure_schemes_seeded(db)
         if seeded:
             logger.info(f"Seeded {seeded} verified schemes into database")
+
+        # Ensure default admin user exists
+        res_admin = await db.execute(select(User).where(User.email == settings.ADMIN_EMAIL.strip().lower()))
+        admin_user = res_admin.scalar_one_or_none()
+        if not admin_user:
+            admin_user = User(
+                email=settings.ADMIN_EMAIL.strip().lower(),
+                hashed_password=hash_password(settings.ADMIN_PASSWORD),
+                full_name=settings.ADMIN_FULL_NAME,
+                is_admin=True,
+                is_active=True,
+            )
+            db.add(admin_user)
+            await db.commit()
+            logger.info(f"Seeded default admin account: {settings.ADMIN_EMAIL}")
+        elif not admin_user.is_admin:
+            admin_user.is_admin = True
+            await db.commit()
     logger.info("Database initialized")
 
     # Create temp upload directory
@@ -68,6 +90,50 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def activity_tracking_middleware(request: Request, call_next):
+    import time
+    from app.core.activity import classify_action, log_user_activity
+    from app.core.security import decode_token
+
+    action = classify_action(request.method, request.url.path)
+    start = time.perf_counter()
+    response = await call_next(request)
+
+    if action is not None:
+        duration_ms = int((time.perf_counter() - start) * 1000)
+        user_id = None
+        user_email = None
+        user_role = "anonymous"
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            try:
+                payload = decode_token(auth_header.split(" ", 1)[1].strip())
+                user_id = payload.get("sub")
+                user_email = payload.get("email")
+                if payload.get("is_demo") and payload.get("is_admin"):
+                    user_role = "demo_admin"
+                elif payload.get("is_admin"):
+                    user_role = "admin"
+                elif payload.get("is_demo") or user_email == settings.DEMO_USER_EMAIL:
+                    user_role = "demo"
+                else:
+                    user_role = "citizen"
+            except Exception:
+                pass
+        await log_user_activity(
+            action=action,
+            method=request.method,
+            path=request.url.path,
+            status_code=response.status_code,
+            user_id=user_id,
+            user_email=user_email,
+            user_role=user_role,
+            duration_ms=duration_ms,
+        )
+    return response
 
 # ─── Global Exception Handler ────────────────────────────────────────────────
 

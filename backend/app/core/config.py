@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     DEMO_MODE_ENABLED: bool = True
     DEMO_USER_EMAIL: str = "demo@agsis.gov.in"
     DEMO_USER_PASSWORD: str = "demo123456"
+    DEMO_ADMIN_EMAIL: str = "demo-admin@agsis.gov.in"
+    DEMO_ADMIN_PASSWORD: str = "DemoAdmin@123"
+
+    # Default Admin
+    ADMIN_EMAIL: str = "admin@agsis.gov.in"
+    ADMIN_PASSWORD: str = "Admin@123456"
+    ADMIN_FULL_NAME: str = "AGSIS Administrator"
 
     model_config = {"env_file": (".env", "../.env"), "extra": "ignore"}
 

@@ -14,7 +14,7 @@ const LANGUAGES = [
 ];
 
 export default function Navbar() {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, logout, loginDemo } = useAuth();
   const { language, setLanguage, t } = useLang();
   const navigate = useNavigate();
   const location = useLocation();
@@ -29,7 +29,7 @@ export default function Navbar() {
         { to: '/schemes', label: t('nav.step3'), icon: Search },
         { to: '/documents', label: t('nav.step4'), icon: FileText },
         { to: '/assistant', label: t('nav.step5'), icon: MessageSquare },
-        { to: '/admin', label: t('nav.admin'), icon: Database },
+        ...(user?.is_admin ? [{ to: '/admin', label: t('nav.admin'), icon: Database }] : []),
       ]
     : [
         { to: '/', label: t('nav.home'), icon: Home },
@@ -40,40 +40,40 @@ export default function Navbar() {
   return (
     <nav className="bg-navy-800 text-white shadow-lg sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        <div className="flex items-center justify-between h-16 gap-3">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
+          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
             <div className="w-9 h-9 bg-saffron-500 rounded-lg flex items-center justify-center group-hover:bg-saffron-400 transition-colors">
               <Shield className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <span className="text-xl font-bold text-white">AGSIS</span>
-              <span className="hidden sm:block text-xs text-navy-200 leading-none">
+            <div className="leading-tight">
+              <span className="text-lg sm:text-xl font-bold text-white tracking-tight block">SchemeSaarthi</span>
+              <span className="hidden xl:block text-[11px] text-navy-200 leading-none mt-0.5">
                 Right Scheme. Right Citizen.
               </span>
             </div>
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className={`${isAuthenticated ? 'hidden lg:flex' : 'hidden md:flex'} items-center justify-center gap-1 xl:gap-1.5 flex-1`}>
             {navLinks.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors
                   ${location.pathname === to
-                    ? 'bg-navy-600 text-white'
+                    ? 'bg-navy-600 text-white shadow-sm'
                     : 'text-navy-200 hover:text-white hover:bg-navy-700'
                   }`}
               >
-                <Icon className="w-4 h-4" />
-                {label}
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{label}</span>
               </Link>
             ))}
           </div>
 
           {/* Right side */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Language picker */}
             <div className="relative">
               <button
@@ -105,39 +105,45 @@ export default function Navbar() {
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                {user?.is_demo && (
-                  <span className="hidden sm:inline badge bg-saffron-500 text-white text-xs">DEMO</span>
+                {user?.is_admin && (
+                  <span className="hidden sm:inline badge bg-teal-500 text-white text-[11px] font-semibold">ADMIN</span>
                 )}
-                <span className="hidden sm:inline text-navy-200 text-sm">{user?.full_name || user?.email}</span>
+                {user?.is_demo && (
+                  <span className="hidden sm:inline badge bg-saffron-500 text-white text-[11px] font-semibold">DEMO</span>
+                )}
+                <span className="hidden xl:inline text-navy-200 text-xs xl:text-sm max-w-[120px] truncate">
+                  {user?.full_name || user?.email}
+                </span>
                 <button
                   onClick={() => { logout(); navigate('/'); }}
-                  className="flex items-center gap-1 px-3 py-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 text-sm transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 text-xs sm:text-sm whitespace-nowrap transition-colors"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">{t('nav.logout')}</span>
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-navy-200 hover:text-white text-sm font-medium transition-colors"
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  onClick={async () => { await loginDemo('citizen'); navigate('/dashboard'); }}
+                  className="px-2.5 sm:px-3 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
                 >
-                  {t('nav.login')}
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-sm font-semibold transition-colors"
+                  Citizen Demo
+                </button>
+                <button
+                  onClick={async () => { await loginDemo('admin'); navigate('/admin'); }}
+                  className="px-2.5 sm:px-3 py-2 bg-navy-700 hover:bg-navy-600 text-white border border-navy-500 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
                 >
-                  {t('nav.register')}
-                </Link>
+                  Admin Demo
+                </button>
               </div>
             )}
 
             {/* Mobile menu toggle */}
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="md:hidden p-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 transition-colors"
+              aria-label="Toggle navigation menu"
+              className={`${isAuthenticated ? 'lg:hidden' : 'md:hidden'} p-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 transition-colors`}
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -147,16 +153,20 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-navy-700 bg-navy-800 px-4 py-3 space-y-1">
+        <div className={`${isAuthenticated ? 'lg:hidden' : 'md:hidden'} border-t border-navy-700 bg-navy-800 px-4 py-3 space-y-1`}>
           {navLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 transition-colors"
+              className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                location.pathname === to
+                  ? 'bg-navy-600 text-white'
+                  : 'text-navy-200 hover:text-white hover:bg-navy-700'
+              }`}
             >
-              <Icon className="w-4 h-4" />
-              {label}
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{label}</span>
             </Link>
           ))}
         </div>

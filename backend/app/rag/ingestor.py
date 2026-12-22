@@ -20,15 +20,20 @@ logger = logging.getLogger("agsis.rag.ingestor")
 
 
 class _HTMLTextExtractor(HTMLParser):
-    """Lightweight HTML-to-text extractor skipping script/style/nav boilerplate."""
+    """Lightweight HTML-to-text and link extractor skipping script/style/nav boilerplate."""
 
-    def __init__(self):
+    def __init__(self, base_url: str = ""):
         super().__init__()
+        self._base_url = base_url
         self._skip_depth = 0
         self._skip_tags = {"script", "style", "noscript", "svg", "nav", "footer"}
         self._chunks: List[str] = []
         self.title: str = ""
         self._in_title = False
+        self._current_href: Optional[str] = None
+        self._current_link_text: List[str] = []
+        self.links: List[Dict[str, Any]] = []
+        self._seen_urls = set()
 
     def handle_starttag(self, tag: str, attrs):
         t = tag.lower()
@@ -36,6 +41,15 @@ class _HTMLTextExtractor(HTMLParser):
             self._skip_depth += 1
         if t == "title":
             self._in_title = True
+        if t == "a" and self._skip_depth == 0:
+            attr_map = dict(attrs)
+            href = (attr_map.get("href") or "").strip()
+            if href and not href.startswith(("#", "javascript:", "mailto:", "tel:")):
+                from urllib.parse import urljoin
+                abs_url = urljoin(self._base_url, href) if self._base_url else href
+                if abs_url.startswith(("http://", "https://")):
+                    self._current_href = abs_url
+                    self._current_link_text = []
 
     def handle_endtag(self, tag: str):
         t = tag.lower()
@@ -43,6 +57,18 @@ class _HTMLTextExtractor(HTMLParser):
             self._skip_depth -= 1
         if t == "title":
             self._in_title = False
+        if t == "a" and self._current_href:
+            label = " ".join(self._current_link_text).strip()
+            if self._current_href not in self._seen_urls:
+                self._seen_urls.add(self._current_href)
+                self.links.append({
+                    "title": label or self._current_href,
+                    "url": self._current_href,
+                    "is_official": _is_official_source(self._current_href),
+                    "is_pdf": self._current_href.lower().split("?")[0].endswith(".pdf"),
+                })
+            self._current_href = None
+            self._current_link_text = []
         if t in {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "br"}:
             self._chunks.append("\n")
 
@@ -53,6 +79,8 @@ class _HTMLTextExtractor(HTMLParser):
             stripped = data.strip()
             if stripped:
                 self._chunks.append(stripped + " ")
+                if self._current_href:
+                    self._current_link_text.append(stripped)
 
     def get_text(self) -> str:
         return "".join(self._chunks)
@@ -90,40 +118,79 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> Dict[str, Any]:
     }
 
 
-async def extract_text_from_url(url: str) -> Dict[str, Any]:
+async def extract_text_from_url(url: str, follow_links: bool = True) -> Dict[str, Any]:
     """
-    Fetch an official webpage and extract cleaned text.
-    Checks whether URL belongs to the official government domain allowlist.
+    Fetch an official webpage (or remote PDF) and extract cleaned text + links.
+    If follow_links=True on an HTML page, also fetches the top linked official PDF/guideline.
     """
     import httpx
 
     is_official = _is_official_source(url)
-    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-        response = await client.get(url, headers={"User-Agent": "AGSIS-Bot/1.0"})
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/pdf,*/*;q=0.8",
+    }
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, verify=True) as client:
+        response = await client.get(url, headers=headers)
         response.raise_for_status()
+        final_url = str(response.url)
         content_type = response.headers.get("content-type", "").lower()
 
         if "application/pdf" in content_type or url.lower().endswith(".pdf"):
             pdf_res = extract_text_from_pdf_bytes(response.content)
             return {
-                "url": str(response.url),
+                "url": final_url,
                 "is_official_domain": is_official,
                 "content_type": "pdf",
                 "title": pdf_res["title"] or url,
                 "text": pdf_res["text"],
                 "char_count": pdf_res["char_count"],
+                "extracted_links": [],
             }
 
-        parser = _HTMLTextExtractor()
+        parser = _HTMLTextExtractor(base_url=final_url)
         parser.feed(response.text)
         cleaned = clean_text(parser.get_text())
+        links = parser.links[:25]
+
+        # Autonomously follow up to 1 linked official PDF or guideline sub-page
+        if follow_links and links:
+            candidate_links = [
+                lk for lk in links
+                if lk["is_official"] and (
+                    lk["is_pdf"]
+                    or any(w in lk["title"].lower() for w in ("guideline", "scheme", "eligibility", "apply", "notification"))
+                )
+            ]
+            if candidate_links:
+                sub_url = candidate_links[0]["url"]
+                if sub_url != final_url:
+                    try:
+                        sub_res = await client.get(sub_url, headers={"User-Agent": "AGSIS-Bot/1.0"})
+                        if sub_res.status_code == 200:
+                            sub_ct = sub_res.headers.get("content-type", "").lower()
+                            if "application/pdf" in sub_ct or sub_url.lower().endswith(".pdf"):
+                                sub_txt = extract_text_from_pdf_bytes(sub_res.content)["text"]
+                            else:
+                                sub_parser = _HTMLTextExtractor(base_url=str(sub_res.url))
+                                sub_parser.feed(sub_res.text)
+                                sub_txt = clean_text(sub_parser.get_text())
+                            if sub_txt:
+                                cleaned = f"{cleaned}\n\n--- Linked Official Resource ({sub_url}) ---\n{sub_txt[:6000]}"
+                    except Exception as exc:
+                        logger.debug(f"Could not follow linked URL {sub_url}: {exc}")
+
         return {
-            "url": str(response.url),
+            "url": final_url,
             "is_official_domain": is_official,
             "content_type": "html",
             "title": parser.title or url,
             "text": cleaned,
             "char_count": len(cleaned),
+            "extracted_links": links,
         }
 
 
@@ -140,6 +207,71 @@ def extract_scheme_metadata(text: str, source_url: str = "") -> Dict[str, Any]:
         "detected_amounts_raw": income_matches[:5],
         "detected_official_urls": portal_urls[:5],
         "word_count": len(text.split()),
+    }
+
+
+def autonomously_extract_scheme_info(text: str, source_url: str = "", title: str = "") -> Dict[str, Any]:
+    """
+    Autonomously extract structured scheme information (name, benefits,
+    eligibility summary, required documents, category, and official URLs)
+    from cleaned text fetched from an external website or remote PDF.
+    """
+    meta = extract_scheme_metadata(text, source_url)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if len(s.strip()) > 20]
+
+    benefit_kw = ("benefit", "assistance", "scholarship", "waiver", "subsidy", "pension", "grant", "cover", "₹", "rs.", "inr", "per month", "per year")
+    elig_kw = ("eligible", "eligibility", "applicant", "income", "resident", "domicile", "age", "student", "farmer", "woman", "women", "family")
+    benefit_sents = [s for s in sentences if any(k in s.lower() for k in benefit_kw)][:4]
+    elig_sents = [s for s in sentences if any(k in s.lower() for k in elig_kw)][:4]
+
+    doc_catalog = [
+        ("Aadhaar Card", ("aadhaar", "aadhar")),
+        ("Income Certificate", ("income certificate", "income proof", "annual income")),
+        ("Domicile Certificate", ("domicile", "residence proof", "resident of maharashtra")),
+        ("Caste / Category Certificate", ("caste certificate", "sc/st", "obc", "non-creamy")),
+        ("Bank Passbook / Account Details", ("bank account", "bank passbook", "ifsc")),
+        ("Ration Card", ("ration card",)),
+        ("Educational Marksheet / Bonafide Certificate", ("marksheet", "bonafide", "admission letter")),
+        ("Land Record (7/12 Extract / Satbara)", ("7/12", "satbara", "land record", "khata")),
+    ]
+    text_lower = text.lower()
+    detected_docs = [
+        {"document_name": doc_name, "is_mandatory": True}
+        for doc_name, keywords in doc_catalog
+        if any(k in text_lower for k in keywords)
+    ]
+
+    # Infer category from fetched content
+    category = "financial_assistance"
+    if any(k in text_lower for k in ("scholarship", "student", "tuition", "hostel", "university")):
+        category = "education"
+    elif any(k in text_lower for k in ("farmer", "agriculture", "crop", "shetkari", "kisan")):
+        category = "agriculture"
+    elif any(k in text_lower for k in ("health", "hospital", "medical", "arogya", "insurance")):
+        category = "healthcare"
+    elif any(k in text_lower for k in ("woman", "women", "mahila", "ladki", "girl")):
+        category = "women_empowerment"
+    elif any(k in text_lower for k in ("housing", "awas", "home")):
+        category = "housing"
+
+    jurisdiction = "state" if "maharashtra" in text_lower else "central"
+    applicable_state = "maharashtra" if "maharashtra" in text_lower else "all"
+
+    clean_title = clean_text(title or "")
+    if not clean_title or clean_title.startswith("http"):
+        clean_title = sentences[0][:120] if sentences else "Extracted Government Scheme"
+
+    return {
+        "scheme_name": clean_title[:250],
+        "category": category,
+        "jurisdiction": jurisdiction,
+        "applicable_state": applicable_state,
+        "description": " ".join(sentences[:3])[:600],
+        "benefits": " ".join(benefit_sents)[:500] if benefit_sents else "",
+        "eligibility_summary": " ".join(elig_sents)[:500] if elig_sents else "",
+        "required_documents": detected_docs,
+        "official_portal_url": meta["detected_official_urls"][0] if meta["detected_official_urls"] else source_url,
+        **meta,
     }
 
 

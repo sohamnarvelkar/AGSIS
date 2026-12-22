@@ -375,6 +375,39 @@ def test_rag_unsupported_query_empty_chunks():
     assert len(res["warnings"]) > 0
 
 
+def test_rag_autonomous_external_scheme_extraction():
+    from app.rag.ingestor import autonomously_extract_scheme_info
+    sample_html_text = (
+        "Maharashtra Post Matric Scholarship for OBC Students. "
+        "Eligible applicants must be resident of Maharashtra with annual family income up to Rs. 1,50,000. "
+        "Benefits include 100% tuition fee waiver and maintenance allowance. "
+        "Required documents: Aadhaar Card, Income Certificate, Domicile Certificate, Caste Certificate, Bank Passbook. "
+        "Apply online at https://mahadbt.maharashtra.gov.in"
+    )
+    info = autonomously_extract_scheme_info(
+        sample_html_text,
+        source_url="https://mahadbt.maharashtra.gov.in/SchemeData",
+        title="Maharashtra Post Matric Scholarship",
+    )
+    assert info["is_official_domain"] is True
+    assert info["category"] == "education"
+    assert info["jurisdiction"] == "state"
+    assert info["applicable_state"] == "maharashtra"
+    assert "tuition fee waiver" in info["benefits"].lower()
+    doc_names = [d["document_name"] for d in info["required_documents"]]
+    assert "Aadhaar Card" in doc_names
+    assert "Income Certificate" in doc_names
+    assert "Domicile Certificate" in doc_names
+
+    from app.rag.ingestor import _HTMLTextExtractor
+    parser = _HTMLTextExtractor(base_url="https://mahadbt.maharashtra.gov.in/")
+    parser.feed('<html><body><a href="/guidelines.pdf">Official Guidelines</a></body></html>')
+    assert len(parser.links) == 1
+    assert parser.links[0]["url"] == "https://mahadbt.maharashtra.gov.in/guidelines.pdf"
+    assert parser.links[0]["is_official"] is True
+    assert parser.links[0]["is_pdf"] is True
+
+
 # ─── 8. Document Intelligence & OCR Tests ────────────────────────────────
 
 @pytest.mark.asyncio
@@ -484,20 +517,94 @@ def test_api_unauthenticated_and_admin_authorization():
         })
         assert r_no_consent.status_code == 400
 
-        # 4. Non-admin accessing admin endpoint -> 403 Forbidden
+        # 4. Non-admin & demo accessing admin login or admin endpoint -> 403 Forbidden
         r_admin = client.get("/api/admin/schemes", headers=headers)
         assert r_admin.status_code == 403
+        r_non_admin_login = client.post("/api/auth/admin/login", json={
+            "email": email,
+            "password": "StrongPassword123!",
+        })
+        assert r_non_admin_login.status_code == 403
 
-        # 5. Multilingual assistant (en / hi / mr)
+        r_demo = client.post("/api/auth/demo", json={"role": "citizen"})
+        assert r_demo.status_code == 200
+        assert r_demo.json()["is_demo"] is True
+        assert r_demo.json()["is_admin"] is False
+        demo_headers = {"Authorization": f"Bearer {r_demo.json()['access_token']}"}
+        assert client.get("/api/admin/schemes", headers=demo_headers).status_code == 403
+        assert client.get("/api/profile", headers=demo_headers).status_code == 200
+
+        # 4c. Admin Demo: analytics + KB/RAG work, destructive scheme deletion -> 403
+        r_demo_admin = client.post("/api/auth/demo", json={"role": "admin"})
+        assert r_demo_admin.status_code == 200
+        assert r_demo_admin.json()["is_admin"] is True
+        assert r_demo_admin.json()["is_demo"] is True
+        demo_admin_headers = {"Authorization": f"Bearer {r_demo_admin.json()['access_token']}"}
+        r_demo_analytics = client.get("/api/admin/analytics", headers=demo_admin_headers)
+        assert r_demo_analytics.status_code == 200
+        assert any(u.get("profile") is not None for u in r_demo_analytics.json()["recent_users"])
+        assert client.get("/api/admin/schemes", headers=demo_admin_headers).status_code == 200
+        assert client.delete("/api/admin/schemes/NONEXISTENT", headers=demo_admin_headers).status_code == 403
+        assert client.post("/api/admin/knowledge-base/ingest", headers=demo_admin_headers, json={}).status_code == 200
+        r_rag = client.post("/api/admin/knowledge-base/query", headers=demo_admin_headers, json={
+            "query": "scholarship for undergraduate student in Maharashtra",
+            "state": "maharashtra",
+            "top_k": 3,
+        })
+        assert r_rag.status_code == 200
+        assert len(r_rag.json()["retrieved_chunks"]) > 0
+
+        # 4b. Admin login succeeds and grants both admin portal + full user actions
+        from app.core.config import settings
+        r_admin_login = client.post("/api/auth/admin/login", json={
+            "email": settings.ADMIN_EMAIL,
+            "password": settings.ADMIN_PASSWORD,
+        })
+        assert r_admin_login.status_code == 200
+        assert r_admin_login.json()["is_admin"] is True
+        admin_headers = {"Authorization": f"Bearer {r_admin_login.json()['access_token']}"}
+        assert client.get("/api/admin/schemes", headers=admin_headers).status_code == 200
+
+        # Admin cannot log in on citizen login endpoint; new admin can register via /admin/register
+        assert client.post("/api/auth/login", json={
+            "email": settings.ADMIN_EMAIL,
+            "password": settings.ADMIN_PASSWORD,
+        }).status_code == 403
+        new_admin_email = f"admin_{uuid.uuid4().hex[:8]}@example.com"
+        r_admin_reg = client.post("/api/auth/admin/register", json={
+            "email": new_admin_email,
+            "password": "AdminPassword123!",
+            "full_name": "New Admin",
+        })
+        assert r_admin_reg.status_code == 201
+        assert r_admin_reg.json()["is_admin"] is True
+        assert client.get("/api/profile", headers=admin_headers).status_code in (200, 404)
+        assert client.post("/api/assistant/chat", headers=admin_headers, json={
+            "message": "scholarship",
+            "language": "en",
+        }).status_code == 200
+
+        r_analytics = client.get("/api/admin/analytics", headers=admin_headers)
+        assert r_analytics.status_code == 200
+        analytics_data = r_analytics.json()
+        assert analytics_data["summary"]["total_users"] >= 1
+        assert analytics_data["summary"]["total_actions"] >= 1
+        assert len(analytics_data["recent_actions"]) >= 1
+        assert len(analytics_data["recent_users"]) >= 1
+
+        # 5. Multilingual & autonomous agentic assistant (en / hi / mr)
         for lang in ("en", "hi", "mr"):
             r_chat = client.post("/api/assistant/chat", headers=headers, json={
-                "message": "scholarship",
+                "message": "Tell me about scholarship schemes for a 20 year old female OBC student with 1.5 lakh income",
                 "language": lang,
             })
             assert r_chat.status_code == 200
             data = r_chat.json()
             assert data["language"] == lang
-            assert len(data["response"]) > 10
+            assert len(data["response"]) > 20
+            assert len(data["suggested_schemes"]) > 0
+            assert len(data["sources"]) > 0
+            assert "eligibility_status" in data["suggested_schemes"][0]
             if lang in ("hi", "mr"):
                 assert any("\u0900" <= ch <= "\u097f" for ch in data["response"])
                 assert any("\u0900" <= ch <= "\u097f" for ch in data["disclaimer"])

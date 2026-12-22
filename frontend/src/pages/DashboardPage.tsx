@@ -95,20 +95,20 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="page-container">
         {/* Welcome */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-navy-900">
+            <h1 className="page-title">
               {t('dashboard.welcome')}, {user?.full_name || user?.email?.split('@')[0]}!
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <p className="page-subtitle">
               {t('dashboard.subtitle')}
             </p>
           </div>
           <Link
             to={hasProfile ? '/workflow' : '/profile'}
-            className="btn-primary text-sm py-2.5"
+            className="btn-primary text-sm py-2.5 w-full sm:w-auto"
           >
             {hasProfile ? t('dashboard.step2_cta') : t('dashboard.step1_cta')}
             <ArrowRight className="w-4 h-4" />
@@ -181,10 +181,10 @@ export default function DashboardPage() {
 
         {/* Recent Schemes */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-navy-900">Featured Maharashtra &amp; Central Schemes</h2>
-            <Link to="/schemes" className="text-navy-600 hover:text-navy-800 text-sm font-medium flex items-center gap-1">
-              View All <ChevronRight className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <h2 className="text-lg sm:text-xl font-bold text-navy-900">{t('dashboard.featured_title')}</h2>
+            <Link to="/schemes" className="text-navy-600 hover:text-navy-800 text-sm font-medium inline-flex items-center gap-1 whitespace-nowrap">
+              {t('dashboard.view_all')} <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
           {loading ? (

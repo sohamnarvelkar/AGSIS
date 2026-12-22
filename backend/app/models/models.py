@@ -414,3 +414,20 @@ class Feedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped[Optional["User"]] = relationship("User", back_populates="feedback")
+
+
+# ─────────────────────────── Real-Time Activity Logs ───────────────────────────
+
+class UserActivityLog(Base):
+    __tablename__ = "user_activity_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    user_email: Mapped[Optional[str]] = mapped_column(String(255))
+    user_role: Mapped[str] = mapped_column(String(20), default="citizen")  # citizen, demo, admin, anonymous
+    action: Mapped[str] = mapped_column(String(100), index=True)
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(String(300))
+    status_code: Mapped[int] = mapped_column(Integer, default=200)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

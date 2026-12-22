@@ -14,8 +14,13 @@ class UserRegister(BaseModel):
 
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=3)
     password: str
+    remember_me: bool = False
+
+
+class DemoLoginRequest(BaseModel):
+    role: str = Field(default="citizen", pattern="^(citizen|admin)$")
 
 
 class TokenResponse(BaseModel):
@@ -229,7 +234,7 @@ class ChatResponse(BaseModel):
     language: str
     session_id: str
     sources: List[dict] = []
-    suggested_schemes: List[str] = []
+    suggested_schemes: List[Any] = []
     disclaimer: Optional[str] = None
 
 

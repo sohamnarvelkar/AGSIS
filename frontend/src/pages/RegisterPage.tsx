@@ -49,13 +49,13 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-navy-800 to-teal-700 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-navy-800 rounded-2xl mb-4">
-            <Shield className="w-8 h-8 text-saffron-400" />
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8">
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-navy-800 rounded-2xl mb-4">
+            <Shield className="w-7 h-7 sm:w-8 sm:h-8 text-saffron-400" />
           </div>
           <h1 className="text-2xl font-bold text-navy-900">Create Account</h1>
-          <p className="text-gray-500 mt-1">Join AGSIS to discover schemes for you</p>
+          <p className="text-sm sm:text-base text-gray-500 mt-1">Join AGSIS to discover schemes for you</p>
         </div>
 
         <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl mb-6 text-blue-800 text-xs">

@@ -12,6 +12,9 @@ from app.schemas.schemas import ChatRequest, ChatResponse
 from app.core.security import get_current_user_id
 from app.core.config import settings
 from app.core.i18n import msg, norm_lang
+from app.agents.chat_agent import run_autonomous_chat_agent
+from app.services.scheme_service import get_all_schemes_from_db
+from app.services.scheme_seed import SEED_SCHEMES
 
 router = APIRouter(prefix="/assistant", tags=["AI Assistant"])
 logger = logging.getLogger("agsis.api.assistant")
@@ -258,12 +261,18 @@ async def chat(
             "primary_goal": db_prof.primary_goal,
         }
 
-    response_text = await _get_llm_response(
+    schemes = await get_all_schemes_from_db(db, active_only=True)
+    if not schemes:
+        schemes = SEED_SCHEMES
+
+    agent_result = await run_autonomous_chat_agent(
         message=request.message,
-        conversation_history=history,
         language=lang,
-        context=profile_ctx,
+        conversation_history=history,
+        schemes=schemes,
+        saved_profile=profile_ctx,
     )
+    response_text = agent_result["response"]
 
     history.append({"role": "user", "content": request.message})
     history.append({"role": "assistant", "content": response_text})
@@ -273,8 +282,8 @@ async def chat(
         response=response_text,
         language=lang,
         session_id=session_id,
-        sources=[],
-        suggested_schemes=[],
+        sources=agent_result["sources"],
+        suggested_schemes=agent_result["suggested_schemes"],
         disclaimer=msg(lang, "disclaimer_chat"),
     )
 

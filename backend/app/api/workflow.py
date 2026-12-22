@@ -167,5 +167,5 @@ async def run_demo_workflow(
         "final_response": final_state.get("final_response", ""),
         "warnings": final_state.get("warnings", []),
         "errors": final_state.get("errors", []),
-        "disclaimer": msg(request.language, "disclaimer_workflow"),
+        "disclaimer": msg(language, "disclaimer_workflow"),
     }

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
   ArrowRight, Shield, Brain, FileSearch, Users, Globe, 
-  CheckCircle, Zap, Award, BookOpen, Wheat, Heart, 
+  CheckCircle, Award, BookOpen, Wheat, Heart, 
   Briefcase, Home, ChevronRight, AlertTriangle, Star
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -39,15 +39,15 @@ function Search(props: any) {
 
 export default function LandingPage() {
   const { t } = useLang();
-  const { isAuthenticated, loginDemo } = useAuth();
+  const { isAuthenticated, user, loginDemo } = useAuth();
   const navigate = useNavigate();
 
-  const handleDemo = async () => {
+  const handleDemo = async (role: 'citizen' | 'admin') => {
     try {
-      await loginDemo();
-      navigate('/demo');
-    } catch (e) {
-      navigate('/demo');
+      await loginDemo(role);
+      navigate(role === 'admin' ? '/admin' : '/dashboard');
+    } catch {
+      navigate('/login');
     }
   };
 
@@ -56,45 +56,50 @@ export default function LandingPage() {
       <Navbar />
 
       {/* Hero */}
-      <section className="bg-gradient-to-br from-navy-800 via-navy-700 to-teal-700 text-white py-24 px-4">
+      <section className="bg-gradient-to-br from-navy-800 via-navy-700 to-teal-700 text-white py-14 sm:py-20 lg:py-24 px-4">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-4">
-            <span className="inline-flex items-center gap-2 px-4 py-2 bg-saffron-500/20 border border-saffron-400/40 rounded-full text-saffron-300 text-sm font-medium mb-6">
-              <Zap className="w-4 h-4" />
-              Central India Hackathon 4.0 — Agentic AI Platform
-            </span>
-          </div>
-          <h1 className="text-4xl md:text-6xl font-extrabold text-center mb-6 leading-tight">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-center mb-5 leading-tight tracking-tight">
             {t('hero.title')}
           </h1>
-          <p className="text-xl text-navy-200 text-center max-w-3xl mx-auto mb-10 leading-relaxed">
+          <p className="text-base sm:text-xl text-navy-200 text-center max-w-3xl mx-auto mb-8 sm:mb-10 leading-relaxed">
             {t('hero.subtitle')}
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to={isAuthenticated ? '/workflow' : '/register'}
-              className="inline-flex items-center gap-2 px-8 py-4 bg-saffron-500 hover:bg-saffron-400 text-white font-bold rounded-xl text-lg transition-all shadow-lg hover:shadow-xl"
-            >
-              {t('hero.cta1')} <ArrowRight className="w-5 h-5" />
-            </Link>
-            <button
-              onClick={handleDemo}
-              className="inline-flex items-center gap-2 px-8 py-4 border-2 border-white/40 hover:border-white text-white font-bold rounded-xl text-lg transition-all hover:bg-white/10"
-            >
-              <Brain className="w-5 h-5" /> {t('hero.demo')}
-            </button>
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center flex-wrap">
+            {isAuthenticated ? (
+              <Link
+                to={user?.is_admin ? '/admin' : '/dashboard'}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-saffron-500 hover:bg-saffron-400 text-white font-bold rounded-xl text-base sm:text-lg transition-all shadow-lg hover:shadow-xl whitespace-nowrap"
+              >
+                Go to Dashboard <ArrowRight className="w-5 h-5" />
+              </Link>
+            ) : (
+              <>
+                <button
+                  onClick={() => handleDemo('citizen')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-saffron-500 hover:bg-saffron-400 text-white font-bold rounded-xl text-base sm:text-lg transition-all shadow-lg hover:shadow-xl whitespace-nowrap"
+                >
+                  <Users className="w-5 h-5" /> Citizen Demo <ArrowRight className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => handleDemo('admin')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-navy-900/80 hover:bg-navy-900 border-2 border-navy-300/40 text-white font-bold rounded-xl text-base sm:text-lg transition-all shadow-lg whitespace-nowrap"
+                >
+                  <Shield className="w-5 h-5 text-saffron-400" /> Admin Demo
+                </button>
+              </>
+            )}
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-6 mt-16 max-w-2xl mx-auto">
+          <div className="grid grid-cols-3 gap-4 sm:gap-6 mt-12 sm:mt-16 max-w-2xl mx-auto">
             {[
               { n: '6', label: 'Specialized AI Agents' },
               { n: '10+', label: 'Verified Schemes' },
               { n: '3', label: 'Languages' },
             ].map(({ n, label }) => (
               <div key={label} className="text-center">
-                <div className="text-3xl font-black text-saffron-400">{n}</div>
-                <div className="text-navy-300 text-sm mt-1">{label}</div>
+                <div className="text-2xl sm:text-3xl font-black text-saffron-400">{n}</div>
+                <div className="text-navy-300 text-xs sm:text-sm mt-1">{label}</div>
               </div>
             ))}
           </div>
@@ -208,9 +213,9 @@ export default function LandingPage() {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <Shield className="w-6 h-6 text-saffron-400" />
-                <span className="text-white font-bold text-lg">AGSIS</span>
+                <span className="text-white font-bold text-lg">SchemeSaarthi</span>
               </div>
-              <p className="text-sm">Autonomous Government Scheme Intelligence System</p>
+              <p className="text-sm">Plain-Language Scheme Discovery &amp; Application Readiness Assistant</p>
               <p className="text-xs mt-2 text-navy-400">Central India Hackathon 4.0</p>
             </div>
             <div>
@@ -218,7 +223,7 @@ export default function LandingPage() {
               <ul className="space-y-2 text-sm">
                 <li><Link to="/schemes" className="hover:text-white transition-colors">Browse Schemes</Link></li>
                 <li><Link to="/demo" className="hover:text-white transition-colors">Try Demo</Link></li>
-                <li><Link to="/register" className="hover:text-white transition-colors">Get Started</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Demo Portal</Link></li>
               </ul>
             </div>
             <div>

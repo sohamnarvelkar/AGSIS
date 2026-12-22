@@ -109,38 +109,42 @@ export default function WorkflowPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <WorkflowStepper profileComplete={true} />
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-navy-900 flex items-center gap-3">
-            <Brain className="w-8 h-8 text-navy-600" />
-            {t('workflow.title')}
+        <div className="mb-6 sm:mb-8">
+          <h1 className="page-title flex items-center gap-3">
+            <Brain className="w-7 h-7 sm:w-8 sm:h-8 text-navy-600 shrink-0" />
+            <span>{t('workflow.title')}</span>
           </h1>
-          <p className="text-gray-500 mt-2">
+          <p className="page-subtitle">
             {t('workflow.subtitle')}
           </p>
         </div>
 
         {/* Controls */}
         {!result && !loading && (
-          <div className="grid md:grid-cols-2 gap-4 mb-8">
-            <div className="card border-2 border-navy-100 hover:border-navy-300 transition-colors">
-              <Brain className="w-10 h-10 text-navy-600 mb-3" />
-              <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.run_mine')}</h3>
-              <p className="text-gray-500 text-sm mb-4">{t('workflow.run_mine_desc')}</p>
-              <button onClick={() => runWorkflow(false)} className="btn-primary w-full justify-center">
+          <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-8">
+            <div className="card border-2 border-navy-100 hover:border-navy-300 transition-colors flex flex-col justify-between">
+              <div>
+                <Brain className="w-9 h-9 text-navy-600 mb-3" />
+                <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.run_mine')}</h3>
+                <p className="text-gray-600 text-sm leading-relaxed mb-4">{t('workflow.run_mine_desc')}</p>
+              </div>
+              <button onClick={() => runWorkflow(false)} className="btn-primary w-full">
                 {t('workflow.start_btn')}
               </button>
             </div>
-            <div className="card border-2 border-saffron-100 hover:border-saffron-300 transition-colors">
-              <div className="text-3xl mb-3">🎓</div>
-              <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.demo_title')}</h3>
-              <p className="text-gray-500 text-sm mb-2">{t('workflow.demo_desc')}</p>
-              <div className="bg-saffron-50 border border-saffron-200 rounded-lg p-2 text-xs text-saffron-800 mb-4">
-                {t('demo.banner')}
+            <div className="card border-2 border-saffron-100 hover:border-saffron-300 transition-colors flex flex-col justify-between">
+              <div>
+                <div className="text-3xl mb-3">🎓</div>
+                <h3 className="text-lg font-bold text-navy-900 mb-1">{t('workflow.demo_title')}</h3>
+                <p className="text-gray-600 text-sm leading-relaxed mb-3">{t('workflow.demo_desc')}</p>
+                <div className="bg-saffron-50 border border-saffron-200 rounded-lg p-2.5 text-xs text-saffron-800 mb-4 leading-relaxed">
+                  {t('demo.banner')}
+                </div>
               </div>
-              <button onClick={() => runWorkflow(true)} className="btn-teal w-full justify-center">
+              <button onClick={() => runWorkflow(true)} className="btn-teal w-full">
                 {t('workflow.demo_btn')}
               </button>
             </div>

@@ -14,9 +14,11 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName?: string) => Promise<void>;
-  loginDemo: () => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<User>;
+  loginAdmin: (email: string, password: string, rememberMe?: boolean) => Promise<User>;
+  register: (email: string, password: string, fullName?: string) => Promise<User>;
+  registerAdmin: (email: string, password: string, fullName?: string) => Promise<User>;
+  loginDemo: (role?: 'citizen' | 'admin') => Promise<User>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -48,31 +50,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (email: string, password: string) => {
-    const response = await api.post('/auth/login', { email, password });
-    const { access_token, ...userData } = response.data;
-    setToken(access_token);
-    setUser(userData);
+  const applyAuthSession = (data: any): User => {
+    const { access_token, user_id, ...rest } = data;
+    const normalizedUser: User = {
+      id: rest.id || user_id,
+      email: rest.email,
+      full_name: rest.full_name,
+      is_admin: !!rest.is_admin,
+      is_demo: !!rest.is_demo,
+      preferred_language: rest.preferred_language || 'en',
+    };
     localStorage.setItem('agsis_token', access_token);
     api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+    setUser(normalizedUser);
+    setToken(access_token);
+    setIsLoading(false);
+    return normalizedUser;
+  };
+
+  const login = async (email: string, password: string, rememberMe = false) => {
+    const response = await api.post('/auth/login', { email, password, remember_me: rememberMe });
+    return applyAuthSession(response.data);
+  };
+
+  const loginAdmin = async (email: string, password: string, rememberMe = false) => {
+    const response = await api.post('/auth/admin/login', { email, password, remember_me: rememberMe });
+    return applyAuthSession(response.data);
   };
 
   const register = async (email: string, password: string, fullName?: string) => {
     const response = await api.post('/auth/register', { email, password, full_name: fullName });
-    const { access_token, ...userData } = response.data;
-    setToken(access_token);
-    setUser(userData);
-    localStorage.setItem('agsis_token', access_token);
-    api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+    return applyAuthSession(response.data);
   };
 
-  const loginDemo = async () => {
-    const response = await api.post('/auth/demo');
-    const { access_token, ...userData } = response.data;
-    setToken(access_token);
-    setUser(userData);
-    localStorage.setItem('agsis_token', access_token);
-    api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+  const registerAdmin = async (email: string, password: string, fullName?: string) => {
+    const response = await api.post('/auth/admin/register', { email, password, full_name: fullName });
+    return applyAuthSession(response.data);
+  };
+
+  const loginDemo = async (role: 'citizen' | 'admin' = 'citizen') => {
+    const response = await api.post('/auth/demo', { role });
+    return applyAuthSession(response.data);
   };
 
   const logout = () => {
@@ -85,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user, token, isLoading,
-      login, register, loginDemo, logout,
+      login, loginAdmin, register, registerAdmin, loginDemo, logout,
       isAuthenticated: !!user,
     }}>
       {children}

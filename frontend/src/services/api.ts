@@ -101,12 +101,15 @@ export const adminAPI = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-  ingestUrl: (schemeId: string, sourceUrl: string, sourceTitle = '') =>
+  ingestUrl: (schemeId: string | undefined, sourceUrl: string, sourceTitle = '') =>
     api.post('/admin/knowledge-base/ingest-url', {
-      scheme_id: schemeId,
+      scheme_id: schemeId || null,
       source_url: sourceUrl,
       source_title: sourceTitle,
+      auto_update_scheme: true,
     }),
+  syncOfficialSources: () => api.post('/admin/knowledge-base/sync-official-sources'),
   queryRag: (payload: { query: string; state?: string; category?: string; jurisdiction?: string; top_k?: number }) =>
     api.post('/admin/knowledge-base/query', payload),
+  analytics: () => api.get('/admin/analytics'),
 };

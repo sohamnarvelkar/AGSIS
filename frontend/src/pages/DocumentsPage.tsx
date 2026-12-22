@@ -120,14 +120,14 @@ export default function DocumentsPage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
       <Navbar />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <WorkflowStepper profileComplete={true} />
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-navy-900 flex items-center gap-3">
-            <FileText className="w-8 h-8 text-teal-600" />
-            {t('doc.title')}
+          <h1 className="page-title flex items-center gap-3">
+            <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-teal-600 shrink-0" />
+            <span>{t('doc.title')}</span>
           </h1>
-          <p className="text-gray-500 text-sm mt-1">
+          <p className="page-subtitle">
             {t('doc.subtitle')}
           </p>
         </div>
