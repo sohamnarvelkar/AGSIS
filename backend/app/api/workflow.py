@@ -122,9 +122,9 @@ async def run_demo_workflow(
     """
     demo_profile = {
         "state": "maharashtra",
-        "district": "pune",
-        "age": 19,
-        "gender": "female",
+        "district": "bhandara",
+        "age": 20,
+        "gender": "male",
         "occupation": "student",
         "annual_income": 150000,
         "income_range": "1l_1.5l",
@@ -153,8 +153,8 @@ async def run_demo_workflow(
         "demo_mode": True,
         "demo_profile": demo_profile,
         "demo_disclaimer": (
-            "⚠ DEMO DATA: The citizen profile used in this demonstration is entirely fictional. "
-            "Name: Priya Sharma (fictional). Location: Pune, Maharashtra (fictional). "
+            "⚠ DEMO DATA: The citizen profile used in this demonstration is a demo profile. "
+            "Name: Soham. Location: Bhandara, Maharashtra. "
             "This demonstration is for evaluation purposes only."
         ),
         "agent_statuses": final_state.get("agent_statuses", []),

@@ -164,7 +164,7 @@ async def demo_login(
     else:
         demo_email = settings.DEMO_USER_EMAIL
         demo_password = settings.DEMO_USER_PASSWORD
-        demo_name = "Demo Citizen (Priya Deshmukh - Fictional)"
+        demo_name = "Demo Citizen (Soham - Demo Profile)"
         is_admin = False
 
     result = await db.execute(select(User).where(User.email == demo_email))
@@ -186,9 +186,10 @@ async def demo_login(
             await db.rollback()
             res2 = await db.execute(select(User).where(User.email == demo_email))
             demo_user = res2.scalar_one()
-    elif demo_user.is_admin != is_admin or not demo_user.is_demo:
+    elif demo_user.is_admin != is_admin or not demo_user.is_demo or demo_user.full_name != demo_name:
         demo_user.is_admin = is_admin
         demo_user.is_demo = True
+        demo_user.full_name = demo_name
         await db.commit()
 
     # Seed sample citizen profile for Citizen Demo so dashboard/workflow work immediately

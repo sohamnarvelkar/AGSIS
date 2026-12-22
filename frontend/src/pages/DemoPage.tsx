@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { 
-  Play, CheckCircle, AlertTriangle, ArrowRight, Shield, 
+import {
+  Play, CheckCircle, AlertTriangle, ArrowRight, Shield,
   Brain, FileText, Upload, Sparkles, Building, ExternalLink,
   ChevronRight, RefreshCw, Eye
 } from 'lucide-react';
@@ -9,8 +9,8 @@ import { useAuth } from '../context/AuthContext';
 import { workflowAPI, documentsAPI } from '../services/api';
 
 const DEMO_PROFILE = {
-  name: 'Priya Deshmukh (Fictional Citizen Profile)',
-  state: 'Maharashtra (Pune / Nagpur)',
+  name: 'Soham (Demo Citizen Profile)',
+  state: 'Maharashtra (Nagpur)',
   occupation: 'Student',
   education: 'Undergraduate (B.Tech 1st Year)',
   caste_category: 'GENERAL / EBC eligible',
@@ -52,13 +52,13 @@ export default function DemoPage() {
         status: 'text_extracted',
         ocr_confidence: 94.2,
         extracted_fields: {
-          name_extracted: 'Priya Deshmukh',
+          name_extracted: 'Soham',
           income_extracted: 150000,
           date_of_birth_extracted: '14/08/2005',
           aadhaar_detected: true,
           aadhaar_note: 'Aadhaar sequence detected (Redacted as per privacy rules)',
         },
-        extracted_text: `GOVERNMENT OF MAHARASHTRA\nREVENUE & FOREST DEPARTMENT - TEHSIL HAVELI, PUNE\nCERTIFICATE OF ANNUAL INCOME\n\nThis is to certify that Kum. Priya Deshmukh, D/o Shri Rajesh Deshmukh, resident of Pune, Maharashtra has a total gross annual family income of ₹1,50,000 (Rupees One Lakh Fifty Thousand only) from all sources for the financial year 2023-2024.\nDate: 12/06/2024\nSeal: Tehsildar Haveli, Pune`,
+        extracted_text: `GOVERNMENT OF MAHARASHTRA\nREVENUE & FOREST DEPARTMENT - TEHSIL, BHANDARA\nCERTIFICATE OF ANNUAL INCOME\n\nThis is to certify that Soham, resident of Pune, Maharashtra has a total gross annual family income of ₹1,50,000 (Rupees One Lakh Fifty Thousand only) from all sources for the financial year 2023-2024.\nDate: 12/06/2024\nSeal: Tehsildar Haveli, Pune`,
       });
       setOcrLoading(false);
     }, 1200);
@@ -100,13 +100,12 @@ export default function DemoPage() {
               key={s.num}
               onClick={() => result && setCurrentStep(s.num)}
               disabled={!result && s.num > 1}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                currentStep === s.num
+              className={`flex-shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${currentStep === s.num
                   ? 'bg-navy-800 text-white shadow-md'
                   : result
-                  ? 'bg-white text-navy-800 hover:bg-gray-100 border border-gray-200'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-              }`}
+                    ? 'bg-white text-navy-800 hover:bg-gray-100 border border-gray-200'
+                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
             >
               Step {s.num}: {s.title}
             </button>
@@ -255,11 +254,10 @@ export default function DemoPage() {
 
                   <div className="grid sm:grid-cols-2 gap-2">
                     {er.conditions?.map((c: any, i: number) => (
-                      <div key={i} className={`p-3 rounded-lg text-xs ${
-                        c.state === 'SATISFIED' ? 'bg-green-50 text-green-900' :
-                        c.state === 'NOT_SATISFIED' ? 'bg-red-50 text-red-900' :
-                        'bg-yellow-50 text-yellow-900'
-                      }`}>
+                      <div key={i} className={`p-3 rounded-lg text-xs ${c.state === 'SATISFIED' ? 'bg-green-50 text-green-900' :
+                          c.state === 'NOT_SATISFIED' ? 'bg-red-50 text-red-900' :
+                            'bg-yellow-50 text-yellow-900'
+                        }`}>
                         <div className="font-semibold flex items-center gap-1.5 mb-1">
                           {c.state === 'SATISFIED' ? <CheckCircle className="w-3.5 h-3.5 text-green-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-yellow-600" />}
                           {c.condition}: {c.state}
@@ -294,7 +292,7 @@ export default function DemoPage() {
                 <FileText className="w-4 h-4 text-teal-700" /> Interactive Judge Test: Income Certificate OCR
               </h4>
               <p className="text-xs text-gray-600 mb-4">
-                Click below to simulate processing an official Tehsildar Income Certificate for Priya Deshmukh (Pune, Maharashtra).
+                Click below to simulate processing an official Tehsildar Income Certificate for Soham (Bhandara, Maharashtra).
               </p>
               <button
                 onClick={handleSimulateOCR}

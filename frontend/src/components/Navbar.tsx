@@ -37,36 +37,50 @@ export default function Navbar() {
         { to: '/demo', label: t('nav.demo'), icon: Brain },
       ];
 
+  const roleBadge = user?.is_admin && user?.is_demo
+    ? { label: 'ADMIN DEMO', cls: 'bg-teal-600 text-white' }
+    : user?.is_admin
+    ? { label: 'ADMIN', cls: 'bg-teal-500 text-white' }
+    : user?.is_demo
+    ? { label: 'DEMO', cls: 'bg-saffron-500 text-white' }
+    : null;
+
+  const displayName = user?.is_demo && !user?.is_admin
+    ? 'Soham'
+    : user?.is_demo && user?.is_admin
+    ? 'Demo Admin'
+    : (user?.full_name || user?.email || '');
+
   return (
     <nav className="bg-navy-800 text-white shadow-lg sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-3">
+      <div className="max-w-screen-2xl mx-auto px-3 sm:px-5 lg:px-6">
+        <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+          <Link to="/" className="flex items-center gap-2 group shrink-0">
             <div className="w-9 h-9 bg-saffron-500 rounded-lg flex items-center justify-center group-hover:bg-saffron-400 transition-colors">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div className="leading-tight">
-              <span className="text-lg sm:text-xl font-bold text-white tracking-tight block">SchemeSaarthi</span>
-              <span className="hidden xl:block text-[11px] text-navy-200 leading-none mt-0.5">
+              <span className="text-lg font-bold text-white tracking-tight block">SchemeSaarthi</span>
+              <span className="hidden 2xl:block text-[11px] text-navy-200 leading-none mt-0.5">
                 Right Scheme. Right Citizen.
               </span>
             </div>
           </Link>
 
           {/* Desktop nav */}
-          <div className={`${isAuthenticated ? 'hidden lg:flex' : 'hidden md:flex'} items-center justify-center gap-1 xl:gap-1.5 flex-1`}>
+          <div className={`${isAuthenticated ? 'hidden xl:flex' : 'hidden md:flex'} items-center justify-center gap-0.5 2xl:gap-1 flex-1 min-w-0`}>
             {navLinks.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors
+                className={`inline-flex items-center gap-1.5 px-2 2xl:px-3 py-1.5 rounded-lg text-xs 2xl:text-sm font-medium whitespace-nowrap transition-colors
                   ${location.pathname === to
                     ? 'bg-navy-600 text-white shadow-sm'
                     : 'text-navy-200 hover:text-white hover:bg-navy-700'
                   }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
                 <span>{label}</span>
               </Link>
             ))}
@@ -104,22 +118,22 @@ export default function Navbar() {
             </div>
 
             {isAuthenticated ? (
-              <div className="flex items-center gap-2">
-                {user?.is_admin && (
-                  <span className="hidden sm:inline badge bg-teal-500 text-white text-[11px] font-semibold">ADMIN</span>
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {roleBadge && (
+                  <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide whitespace-nowrap ${roleBadge.cls}`}>
+                    {roleBadge.label}
+                  </span>
                 )}
-                {user?.is_demo && (
-                  <span className="hidden sm:inline badge bg-saffron-500 text-white text-[11px] font-semibold">DEMO</span>
-                )}
-                <span className="hidden xl:inline text-navy-200 text-xs xl:text-sm max-w-[120px] truncate">
-                  {user?.full_name || user?.email}
+                <span className="hidden sm:inline text-navy-100 text-xs 2xl:text-sm font-medium max-w-[110px] truncate">
+                  {displayName}
                 </span>
                 <button
                   onClick={() => { logout(); navigate('/'); }}
-                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 text-xs sm:text-sm whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-navy-700 hover:bg-red-600 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                  title={t('nav.logout')}
                 >
-                  <LogOut className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">{t('nav.logout')}</span>
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('nav.logout')}</span>
                 </button>
               </div>
             ) : (
@@ -143,7 +157,7 @@ export default function Navbar() {
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle navigation menu"
-              className={`${isAuthenticated ? 'lg:hidden' : 'md:hidden'} p-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 transition-colors`}
+              className={`${isAuthenticated ? 'xl:hidden' : 'md:hidden'} p-2 rounded-lg text-navy-200 hover:text-white hover:bg-navy-700 transition-colors`}
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -153,7 +167,17 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className={`${isAuthenticated ? 'lg:hidden' : 'md:hidden'} border-t border-navy-700 bg-navy-800 px-4 py-3 space-y-1`}>
+        <div className={`${isAuthenticated ? 'xl:hidden' : 'md:hidden'} border-t border-navy-700 bg-navy-800 px-4 py-3 space-y-1`}>
+          {isAuthenticated && (
+            <div className="flex items-center justify-between px-4 py-2 mb-2 rounded-lg bg-navy-900/60 text-xs">
+              <span className="font-semibold text-white truncate">{displayName}</span>
+              {roleBadge && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${roleBadge.cls}`}>
+                  {roleBadge.label}
+                </span>
+              )}
+            </div>
+          )}
           {navLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
