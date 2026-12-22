@@ -1,15 +1,23 @@
-# Environment files
+# Environment & Secrets (NEVER commit .env or keys; keep .env.example)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+*credentials*.json
+*service_account*.json
 
-# Python
+# Python & Virtual Environments
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
 venv/
+.venv/
 env/
 ENV/
 *.egg-info/
@@ -17,39 +25,42 @@ dist/
 build/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 htmlcov/
 .coverage
 *.log
 
-# Node
+# Node & Frontend Build
 node_modules/
-dist/
+frontend/dist/
+frontend/.vite/
 *.local
 
-# Database
+# Local Databases (SQLite)
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 
-# ChromaDB
+# Vector Store (ChromaDB)
 chroma_db/
+backend/chroma_db/
 
-# Uploads
+# Temporary Uploads & OCR Artifacts
 temp_uploads/
+backend/temp_uploads/
 uploads/
 
-# IDE
+# Agent / IDE / OS
+.gemini/
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Alembic
-# alembic/versions/ (keep migrations in git)
-
-# Docker
+# Docker Local Overrides
 *.override.yml
