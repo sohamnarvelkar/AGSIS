@@ -271,7 +271,8 @@ def run_citizen_profiling_agent(state: AGSISWorkflowState) -> AGSISWorkflowState
             follow_up_questions = generate_follow_up_questions(required_missing[:3], profile)
 
         # LLM enrichment: interpret goal categories & refine follow-up questions in user language
-        llm_out = invoke_structured_llm(
+        from app.core.config import settings as _cfg
+        llm_out = None if _cfg.WORKFLOW_FAST_MODE else invoke_structured_llm(
             schema=ProfilingLLMOutput,
             system_prompt=(
                 "You are the Citizen Profiling Agent for AGSIS. "

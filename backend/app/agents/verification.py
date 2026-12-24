@@ -273,8 +273,9 @@ def run_verification_agent(state: AGSISWorkflowState) -> AGSISWorkflowState:
             vstatus=verification_result["verification_status"],
         )
 
-        # LLM quality-control audit of final response
-        audit = invoke_structured_llm(
+        # LLM quality-control audit of final response (skipped in fast mode for sub-second execution)
+        from app.core.config import settings as _cfg
+        audit = None if _cfg.WORKFLOW_FAST_MODE else invoke_structured_llm(
             schema=VerificationAuditLLMOutput,
             system_prompt=(
                 "You are the Verification Agent (Quality Control) for AGSIS. "

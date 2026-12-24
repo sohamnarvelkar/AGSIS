@@ -649,7 +649,8 @@ def run_eligibility_assessment_agent(state: AGSISWorkflowState) -> AGSISWorkflow
         results.sort(key=lambda r: priority.get(r["overall_status"], 4))
 
         # LLM enrichment: generate plain-language guidance without overriding deterministic states
-        if results:
+        from app.core.config import settings as _cfg
+        if results and not _cfg.WORKFLOW_FAST_MODE:
             llm_out = invoke_structured_llm(
                 schema=EligibilityLLMOutput,
                 system_prompt=(

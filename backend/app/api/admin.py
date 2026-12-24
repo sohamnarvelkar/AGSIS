@@ -467,37 +467,57 @@ async def get_realtime_analytics(
     last_24h = now - timedelta(hours=24)
     last_1h = now - timedelta(hours=1)
 
-    total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
-    total_profiles = (await db.execute(select(func.count(CitizenProfile.id)))).scalar() or 0
+    non_admin_action_filters = [
+        ~UserActivityLog.user_role.in_(["admin", "demo_admin"]),
+        ~UserActivityLog.action.in_(["ADMIN_LOGIN", "ADMIN_REGISTER", "ADMIN_SCHEME_ACTION", "ADMIN_KB_ACTION"]),
+        ~UserActivityLog.path.startswith("/api/admin"),
+    ]
+
+    total_users = (await db.execute(
+        select(func.count(User.id)).where(User.is_admin == False)
+    )).scalar() or 0
+    total_profiles = (await db.execute(
+        select(func.count(CitizenProfile.id)).join(User, User.id == CitizenProfile.user_id).where(User.is_admin == False)
+    )).scalar() or 0
     total_documents = (await db.execute(select(func.count(UploadedDocument.id)))).scalar() or 0
     confirmed_documents = (await db.execute(
         select(func.count(UploadedDocument.id)).where(UploadedDocument.user_confirmed == True)
     )).scalar() or 0
     total_assessments = (await db.execute(select(func.count(EligibilityAssessment.id)))).scalar() or 0
     total_roadmaps = (await db.execute(select(func.count(ApplicationRoadmap.id)))).scalar() or 0
-    total_actions = (await db.execute(select(func.count(UserActivityLog.id)))).scalar() or 0
+    total_actions = (await db.execute(
+        select(func.count(UserActivityLog.id)).where(*non_admin_action_filters)
+    )).scalar() or 0
     actions_last_hour = (await db.execute(
-        select(func.count(UserActivityLog.id)).where(UserActivityLog.created_at >= last_1h)
+        select(func.count(UserActivityLog.id)).where(
+            UserActivityLog.created_at >= last_1h,
+            *non_admin_action_filters,
+        )
     )).scalar() or 0
     active_users_24h = (await db.execute(
         select(func.count(func.distinct(UserActivityLog.user_id))).where(
             UserActivityLog.created_at >= last_24h,
             UserActivityLog.user_id.isnot(None),
+            *non_admin_action_filters,
         )
     )).scalar() or 0
 
-    # Action breakdown
+    # Action breakdown (users only)
     breakdown_rows = (await db.execute(
         select(UserActivityLog.action, func.count(UserActivityLog.id).label("cnt"))
+        .where(*non_admin_action_filters)
         .group_by(UserActivityLog.action)
         .order_by(desc("cnt"))
         .limit(8)
     )).all()
     action_breakdown = [{"action": r[0], "count": r[1]} for r in breakdown_rows]
 
-    # Recent actions (newest 30)
+    # Recent actions (newest 30, users only)
     recent_logs = (await db.execute(
-        select(UserActivityLog).order_by(desc(UserActivityLog.created_at)).limit(30)
+        select(UserActivityLog)
+        .where(*non_admin_action_filters)
+        .order_by(desc(UserActivityLog.created_at))
+        .limit(30)
     )).scalars().all()
     recent_actions = [
         {
@@ -515,10 +535,11 @@ async def get_realtime_analytics(
         for log in recent_logs
     ]
 
-    # Recent users with full stored citizen profile data
+    # Recent non-admin users with full stored citizen profile data
     users_rows = (await db.execute(
         select(User, CitizenProfile)
         .outerjoin(CitizenProfile, CitizenProfile.user_id == User.id)
+        .where(User.is_admin == False)
         .order_by(desc(User.created_at))
         .limit(25)
     )).all()
@@ -527,7 +548,7 @@ async def get_realtime_analytics(
             "id": u.id,
             "email": u.email,
             "full_name": u.full_name,
-            "role": "admin" if u.is_admin else ("demo" if u.is_demo else "citizen"),
+            "role": "demo" if u.is_demo else "citizen",
             "profile_completion": round((prof.completion_percentage if prof else 0.0) or 0.0, 0),
             "profile": {
                 "state": prof.state,

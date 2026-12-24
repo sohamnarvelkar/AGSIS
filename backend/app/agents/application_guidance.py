@@ -201,7 +201,8 @@ def run_application_guidance_agent(state: AGSISWorkflowState) -> AGSISWorkflowSt
                 roadmaps.append(roadmap)
 
         # LLM enrichment: highlight authority involvement or portal tips without inventing URLs/deadlines
-        if roadmaps:
+        from app.core.config import settings as _cfg
+        if roadmaps and not _cfg.WORKFLOW_FAST_MODE:
             llm_out = invoke_structured_llm(
                 schema=GuidanceLLMOutput,
                 system_prompt=(

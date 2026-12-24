@@ -62,7 +62,14 @@ export default function WorkflowPage() {
       setResult(res.data);
       setRunDemo(demo);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Workflow failed. Please check your profile and try again.');
+      const msg =
+        err.response?.data?.detail ||
+        (err.code === 'ECONNABORTED'
+          ? 'The AI workflow timed out waiting for the backend. Please try again.'
+          : !err.response
+          ? 'Cannot reach the backend server. Ensure uvicorn is running on port 8000.'
+          : `Workflow failed (HTTP ${err.response.status}). Please check your profile and try again.`);
+      setError(msg);
     } finally {
       setLoading(false);
     }

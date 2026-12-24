@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "google"
     LLM_API_KEY: Optional[str] = None
     LLM_MODEL: str = "gemini-3.8-flash"
+    LLM_TIMEOUT_SECONDS: float = 12.0
+    WORKFLOW_FAST_MODE: bool = True
     EMBEDDING_MODEL: str = "models/text-embedding-004"
     EMBEDDING_PROVIDER: str = "google"
 

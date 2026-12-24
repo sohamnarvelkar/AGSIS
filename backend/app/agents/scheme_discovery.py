@@ -356,7 +356,8 @@ def run_scheme_discovery_agent(state: AGSISWorkflowState) -> AGSISWorkflowState:
         logger.info(f"[SchemeDiscoveryAgent] Profile-filtered discovery found {len(candidates)} compatible schemes.")
 
         # LLM enrichment: attach concise relevance reasons strictly for retrieved schemes
-        if candidates:
+        from app.core.config import settings as _cfg
+        if candidates and not _cfg.WORKFLOW_FAST_MODE:
             llm_out = invoke_structured_llm(
                 schema=DiscoveryLLMOutput,
                 system_prompt=(

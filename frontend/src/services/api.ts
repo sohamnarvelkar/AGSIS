@@ -42,8 +42,8 @@ export const schemesAPI = {
 };
 
 export const workflowAPI = {
-  run: (data: any) => api.post('/workflow/run', data),
-  demo: (language = 'en') => api.post('/workflow/demo', null, { params: { language } }),
+  run: (data: any) => api.post('/workflow/run', data, { timeout: 180000 }),
+  demo: (language = 'en') => api.post('/workflow/demo', null, { params: { language }, timeout: 180000 }),
   session: (id: string) => api.get(`/workflow/session/${id}`),
 };
 

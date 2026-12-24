@@ -109,8 +109,9 @@ def run_document_intelligence_agent(state: AGSISWorkflowState) -> AGSISWorkflowS
                 document_requirements.append(doc_req)
 
         # LLM enrichment: concise document preparation tips
+        from app.core.config import settings as _cfg
         extra_warnings = [msg(state.get("language", "en"), "disclaimer_document")]
-        if document_requirements:
+        if document_requirements and not _cfg.WORKFLOW_FAST_MODE:
             llm_out = invoke_structured_llm(
                 schema=DocumentGuidanceLLMOutput,
                 system_prompt=(
